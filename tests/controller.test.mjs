@@ -524,6 +524,74 @@ console.log('switcher rows tests: ok')
 
 console.log('pinned switcher tests: ok')
 
+// 21c. 切换器样式契约：置顶行复用普通行的状态点/标题/右侧元信息，图钉只加在标题之后；
+// 分组标题只有名称+数量，置顶组不额外加图标或行样式。
+{
+  function fakeDoc() {
+    function el(tag) {
+      return {
+        tagName: tag, className: '', id: '', title: '', innerHTML: '', textContent: '', attrs: {}, children: [],
+        append() { for (let i = 0; i < arguments.length; i += 1) this.children.push(arguments[i]) },
+        appendChild(node) { this.children.push(node); return node },
+        setAttribute(key, value) { this.attrs[key] = String(value) },
+        getAttribute(key) { return this.attrs[key] },
+      }
+    }
+    return {
+      createElement: el,
+      createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+      createDocumentFragment: () => ({ nodeType: 11, children: [], appendChild(node) { this.children.push(node); return node } }),
+    }
+  }
+  const doc = fakeDoc()
+  const pinnedRows = [
+    { id: 'p1', title: '第 21 任 · 2026-12-03 一个很长的标题用来验证省略号', workspace: 'dsh-quick-action', status: 'idle', current: false, positions: [], wsPositions: [] },
+    { id: 'p2', title: '置顶运行中', workspace: 'other', status: 'running', current: true, positions: [], wsPositions: [] },
+  ]
+  const normalRows = [
+    { id: 'n1', title: '普通运行中', workspace: 'other', status: 'running', current: true, positions: [], wsPositions: [] },
+    { id: 'n2', title: '普通空闲', workspace: 'other', status: 'idle', current: false, positions: [], wsPositions: [] },
+  ]
+  const pinned = mod.buildSwitcherGroup(doc, '置顶会话', pinnedRows, 'pinned', '当前')
+  const running = mod.buildSwitcherGroup(doc, '运行中', normalRows, 'running', '当前')
+  const headParts = (group) => group.children[0].children.map((node) => node.className || node.tagName)
+  assert.deepEqual(headParts(pinned), headParts(running), '置顶组标题与普通组标题结构一致')
+  assert.deepEqual(headParts(pinned), ['b', 'qa-switcher-count'], '分组标题只有名称和计数')
+  assert.ok(!pinned.children[0].children.some((node) => /qa-switcher-pin/.test(node.className)), '分组标题不再放图钉')
+
+  const pinnedRow = pinned.children[1]
+  const pinnedCurrentRow = pinned.children[2]
+  const normalRow = running.children[1]
+  assert.equal(pinnedRow.className, normalRow.className, '置顶行与普通行使用同一个行组件类')
+  assert.equal(pinnedRow.children[0].className, 'qa-switcher-dot', '置顶行仍以状态点开头')
+  assert.equal(normalRow.children[0].className, 'qa-switcher-dot', '普通行以状态点开头')
+  assert.equal(pinnedRow.children[1].className, 'qa-switcher-name', '状态点之后是标题')
+  assert.deepEqual(
+    pinnedCurrentRow.children.map((node) => node.className),
+    ['qa-switcher-dot', 'qa-switcher-name', 'qa-switcher-pin qa-switcher-row-pin', 'qa-switcher-badge', 'qa-switcher-ws'],
+    '图钉位于标题与当前标记之间，右侧元信息顺序不变',
+  )
+  assert.deepEqual(
+    normalRow.children.map((node) => node.className),
+    ['qa-switcher-dot', 'qa-switcher-name', 'qa-switcher-badge', 'qa-switcher-ws'],
+    '普通行不插入图钉',
+  )
+  assert.equal(pinnedRow.children[2].attrs['aria-label'], '置顶会话', '行内图钉有可访问名称')
+  assert.equal(pinnedRow.attrs['data-pinned'], 'true', '置顶行保留 data-pinned 便于验证')
+  assert.equal(normalRow.attrs['data-pinned'], undefined, '普通行没有 data-pinned')
+  assert.equal(pinnedRow.attrs['data-state'], 'idle', '置顶行保留原始状态（空闲点由统一 CSS 隐藏）')
+  assert.equal(normalRow.attrs['data-state'], 'running', '普通行保留原始状态')
+
+  assert.match(mod.CSS, /\.qa-switcher-row\{[^}]*display:flex[^}]*min-height:44px[^}]*padding:0 10px/, '所有行共用同一行高/内边距')
+  assert.match(mod.CSS, /\.qa-switcher-panel\{[^}]*max-width:100%/, '面板在窄宽度下仍收缩到可视宽度')
+  assert.match(mod.CSS, /\.qa-switcher-name\{[^}]*flex:1 1 auto[^}]*min-width:0[^}]*overflow:hidden[^}]*text-overflow:ellipsis/, '长标题使用统一的省略号规则')
+  assert.match(mod.CSS, /\.qa-switcher-pin\{display:inline-flex[^}]*flex:0 0 auto/, '图钉固定宽度，不挤压标题')
+  assert.ok(!mod.CSS.includes('.qa-switcher-group-head .qa-switcher-pin'), '分组标题没有专属图钉样式')
+  assert.ok(!mod.CSS.includes('.qa-switcher-row[data-pinned=true]'), '置顶行没有单独的缩进/行高覆盖')
+}
+
+console.log('switcher style tests: ok')
+
 // 22. dsh-remote IDE 切换按钮选择：IDE 开启时优先点「返回普通模式」，否则点会话头部的切换按钮
 {
   const exit = { click() {} }
