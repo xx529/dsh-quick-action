@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Quick actions · Tabs, switcher & permission",
-    "description": "Session tabs above the conversation, a centered Cmd+J session switcher, and a Shift+Tab permission-mode cycle: running / open / recent groups, fuzzy title / workspace search, status badges, Cmd+Shift+[ / ] switching, and a fix for leftover empty tabs."
+    "description": "Session tabs above the conversation, a centered Cmd+J session switcher, and a Shift+Tab permission-mode cycle: pinned / running / open / recent groups (pinned sessions first, with pin markers), fuzzy title / workspace search, status badges, Cmd+Shift+[ / ] switching, and a fix for leftover empty tabs."
   }
 }

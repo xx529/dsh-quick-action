@@ -16,7 +16,7 @@ const mod = def.factory(() => ({
 function makeCtx(state = {}) {
   const list = state.list || { ids: [], byId: {}, phase: 'ready' }
   const status = state.status || new Map()
-  const workspaces = state.workspaces || { items: [], archivedSessionIds: [] }
+  const workspaces = state.workspaces || { items: [], archivedSessionIds: [], pinnedSessionIds: [] }
   const opened = []
   const ctx = {
     sessions: { list: { getSnapshot: () => list, subscribe: () => () => {} } },
@@ -465,6 +465,64 @@ console.log('fuzzy match tests: ok')
 }
 
 console.log('switcher rows tests: ok')
+
+// 21b. 置顶会话：读取 DSH 原生 pinnedSessionIds，整组排最前、按宿主置顶顺序稳定排列，
+// 并从运行中/已打开/最近使用里去重；blank/子智能体/归档不进入置顶组。
+{
+  storage.value = JSON.stringify({ version: 1, enabled: true, ids: ['a', 'b', 'd'], active: 'b' })
+  const rows = {
+    a: { sessionId: 'a', title: '运行中的会话', cwd: '/tmp/one', updatedAt: 500 },
+    b: { sessionId: 'b', title: '置顶旧会话', cwd: '/tmp/two', retainedBy: { mainView: 1 }, updatedAt: 100 },
+    c: { sessionId: 'c', title: '置顶新会话', cwd: '/tmp/two', updatedAt: 900 },
+    d: { sessionId: 'd', title: '已打开空闲', cwd: '/tmp/one', retainedBy: { mainView: 1 }, updatedAt: 200 },
+    e: { sessionId: 'e', title: '置顶空草稿', blank: true, updatedAt: 999 },
+    f: { sessionId: 'f', title: '置顶子智能体', origin: 'subagent', updatedAt: 999 },
+    g: { sessionId: 'g', title: '置顶归档', updatedAt: 999 },
+    h: { sessionId: 'h', title: '最近使用', cwd: '/tmp/three', updatedAt: 400 },
+  }
+  const workspaces = {
+    items: [
+      { workspaceId: 'w1', path: '/tmp/one', title: 'one', sessionIds: ['a', 'd'] },
+      { workspaceId: 'w2', path: '/tmp/two', title: 'two', sessionIds: ['b', 'c'] },
+      { workspaceId: 'w3', path: '/tmp/three', title: 'three', sessionIds: ['h'] },
+    ],
+    archivedSessionIds: ['g'],
+    pinnedSessionIds: ['c', 'b', 'e', 'f', 'g', 'b'],
+  }
+  const { ctx } = makeCtx({
+    list: { phase: 'ready', ids: Object.keys(rows), byId: rows },
+    status: new Map([['a', { running: true }], ['c', { completionUnread: true }]]),
+    workspaces,
+  })
+  const ctrl = mod.createController(ctx, { storage, lang: () => 'zh' })
+  const all = ctrl.switcherRows('')
+  assert.deepEqual(all.pinned.map((r) => r.id), ['c', 'b'], '置顶组按宿主 pinnedSessionIds 顺序；去重并排除 blank/子智能体/归档')
+  assert.deepEqual(all.running.map((r) => r.id), ['a'], '置顶会话不再重复出现在运行中组')
+  assert.deepEqual(all.opened.map((r) => r.id), ['d'], '置顶会话不再重复出现在已打开组')
+  assert.deepEqual(all.recent.map((r) => r.id), ['h'], '置顶会话不再重复出现在最近使用组')
+  assert.equal(all.total, 5, '置顶组计入总数')
+  assert.equal(all.pinned.find((r) => r.id === 'b').current, true, '置顶行也保留当前会话标记')
+  assert.equal(all.pinned.find((r) => r.id === 'c').status, 'unread', '置顶行保留实时状态')
+
+  const pinnedHit = ctrl.switcherRows('置顶')
+  assert.deepEqual(pinnedHit.pinned.map((r) => r.id), ['c', 'b'], '搜索时置顶组仍排最前')
+  assert.deepEqual(pinnedHit.pinned[0].positions, [0, 1], '置顶行同样返回标题高亮位置')
+  assert.equal(pinnedHit.total, 2, '搜索只统计置顶组结果')
+
+  // 置顶状态变化后，下一次读取（refresh/render 会调用）立即反映，无需重启。
+  workspaces.pinnedSessionIds = []
+  ctrl.sync()
+  const afterUnpin = ctrl.switcherRows('')
+  assert.deepEqual(afterUnpin.pinned, [], '取消置顶后置顶组清空')
+  assert.deepEqual(afterUnpin.running.map((r) => r.id), ['a', 'c'], '取消置顶的未读会话回到运行中组')
+  assert.deepEqual(afterUnpin.opened.map((r) => r.id), ['b', 'd'], '取消置顶的标签会话回到已打开组')
+
+  workspaces.pinnedSessionIds = ['b', 'c']
+  ctrl.sync()
+  assert.deepEqual(ctrl.switcherRows('').pinned.map((r) => r.id), ['b', 'c'], '重新置顶后按新的宿主顺序排最前')
+}
+
+console.log('pinned switcher tests: ok')
 
 // 22. dsh-remote IDE 切换按钮选择：IDE 开启时优先点「返回普通模式」，否则点会话头部的切换按钮
 {
