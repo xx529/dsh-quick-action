@@ -1416,3 +1416,34 @@ console.log('tag view controller tests: ok')
   assert.equal(mod.tagViewStorageKey, 'dsh-quick-action.tagview.v1')
 }
 console.log('tag view chrome tests: ok')
+
+// 45. 外部（看板「打开会话」走宿主 uiWorkspace.openSession）打开已关闭标签的会话：
+//     标签应恢复、选中目标、标题与会话一致；不能因为关闭墓碑/抑制标记而只切内容。
+{
+  storage.value = JSON.stringify({ version: 1, enabled: true, ids: ['a', 'b'], active: 'a' })
+  const rows = {
+    a: { sessionId: 'a', title: '源会话', displayTitle: '源会话', retainedBy: { mainView: 1 } },
+    b: { sessionId: 'b', title: '目标任务', displayTitle: '目标任务' },
+  }
+  const { ctx, opened } = makeCtx({ list: { phase: 'ready', ids: ['a', 'b'], byId: rows } })
+  const ctrl = mod.createController(ctx, { storage, lang: () => 'zh' })
+  ctrl.sync()
+  assert.equal(ctrl.snapshot().active, 'a')
+  // 用户先关闭当前（源会话）标签：切到 b，并留下关闭抑制。
+  ctrl.close('a')
+  ctrl.sync()
+  assert.deepEqual(ctrl.snapshot().ids, ['b'])
+  assert.equal(ctrl.snapshot().active, 'b')
+  // 外部从看板打开 a（同宿主 uiWorkspace.openSession 调用）。
+  ctx.uiWorkspace.openSession('a')
+  ctrl.sync()
+  const snap = ctrl.snapshot()
+  assert.deepEqual(opened, ['b', 'a'], '关闭后切到 b，外部打开 a')
+  assert.deepEqual(snap.ids, ['b', 'a'], '被关闭标签的会话从外部打开后恢复为标签')
+  assert.equal(snap.active, 'a', '顶部标签选中态跟随目标会话')
+  const row = snap.rows.find(item => item.id === 'a')
+  assert.equal(row && row.title, '源会话', '标签标题与目标会话标题一致')
+  ctrl.flush()
+  assert.equal(JSON.parse(storage.getItem('dsh-quick-action.tabs.v1')).active, 'a', '选中态落盘')
+}
+console.log('external open after close tests: ok')
