@@ -1063,8 +1063,50 @@ console.log('workspace tag controller management tests: ok')
   assert.equal(ok.reason, 'workspace')
   assert.equal(mod.workspaceOrganizerSupport({ hasSeat: false, hasHeader: true }).reason, 'missing-sidebar')
   assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: true, searchActive: true }).reason, 'search-active')
-  assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: true, nestedSections: true }).reason, 'workspace-tree')
+  const tree = mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: true, nestedSections: true })
+  assert.equal(tree.ok, true, '工作区树也启用工具条')
+  assert.equal(tree.reason, 'workspace')
+  assert.equal(tree.mode, 'workspace-tree')
   assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: false }).reason, 'no-workspace-rows')
   assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: false, workspaceRows: false }).reason, 'missing-tree')
 }
 console.log('workspace organizer support tests: ok')
+
+
+// 36. 工作区树祖先感知过滤：父组无标签但有匹配子组时仍可见，父组自己的会话不展示
+{
+  const vis = mod.workspaceFilterVisibility([
+    { id: 'parent', parentId: null, match: false },
+    { id: 'child', parentId: 'parent', match: true },
+    { id: 'grandchild', parentId: 'child', match: false },
+    { id: 'other', parentId: null, match: false },
+  ])
+  assert.equal(vis.parent.visible, true, '父组因匹配子组保持可见')
+  assert.equal(vis.parent.own, false, '父组自身不匹配，不展示自己的会话')
+  assert.equal(vis.child.visible, true)
+  assert.equal(vis.child.own, true, '匹配子组展示自己的会话')
+  assert.equal(vis.grandchild.visible, false, '不匹配的孙组隐藏')
+  assert.equal(vis.other.visible, false, '无关的根组隐藏')
+
+  const matchedParent = mod.workspaceFilterVisibility([
+    { id: 'p2', parentId: null, match: true },
+    { id: 'c2', parentId: 'p2', match: false },
+  ])
+  assert.equal(matchedParent.p2.visible, true)
+  assert.equal(matchedParent.p2.own, true)
+  assert.equal(matchedParent.c2.visible, false, '父组匹配不强行保留不匹配的子组')
+}
+console.log('workspace tree filter tests: ok')
+
+// 37. 筛选后滚动恢复：能保持原值，内容缩短时夹取到最大滚动位置
+{
+  assert.equal(mod.clampScroll(120, 100), 100)
+  assert.equal(mod.clampScroll(-5, 100), 0)
+  assert.equal(mod.clampScroll(50, 100), 50)
+  assert.equal(mod.clampScroll(50, -10), 0)
+  assert.equal(mod.clampScroll('x', 100), 0)
+  assert.deepEqual(mod.workspaceBatchSelection(['parent', 'child', 'other'], { active: true, ids: ['child'], ungrouped: false }), ['child'], '树视图批量只选匹配行，不选可见的父路径')
+  assert.deepEqual(mod.workspaceBatchSelection(['a', 'b'], { active: false, ids: [], ungrouped: true }), ['a', 'b'], '无筛选时批量覆盖全部可见行')
+  assert.deepEqual(mod.workspaceBatchSelection(['ungrouped'], { active: true, ids: [], ungrouped: true }), ['ungrouped'])
+}
+console.log('workspace filter scroll tests: ok')
