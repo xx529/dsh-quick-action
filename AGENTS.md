@@ -140,7 +140,7 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 测试：`fuzzyMatch` / `filterSwitcher` / `switcherRows` 在 `tests/controller.test.mjs` 第 20–21 组；`markAllRead` 的「只清完成未读、不碰审批/回答/运行中」在第 2b 组。
 
 
-## 10. 工作区标签 / 筛选（v0.5.15） / 按标签查看（v0.6.0，v0.6.1 补 dispose 恢复）
+## 10. 工作区标签 / 筛选（v0.5.15） / 按标签查看（v0.6.x）
 
 - 设计原型：`docs/prototype/workspace-organizer/`（README 有 B 方案对比、交互规格与 7 张截图）；本功能按 B 标签方案实现，不新增用户自定义分组。
 - 数据：`localStorage['dsh-quick-action.workspaces.v1']`，结构 `{version:1, updatedAt, tags{id:{name,color,at}}, tagOrder[], assignment{wid:[tagId]}, assignAt{wid:ms}, removed{wid:ms}, tagRemoved{tagId:ms}}`。只存 workspaceId / tagId，不存 path/title；每工作区最多 3 个标签（`WS_TAG_LIMIT`），颜色支持 `blue/violet/green/amber/gray` 语义色或 `#RRGGBB`（三位 hex 自动展开）。首次运行播种客户/插件/研究/实验/系统；显式空 `tags` 不重新播种。
@@ -148,9 +148,9 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 管理：编辑器支持重命名、删除（确认条 + usage 数 + 清理 assignment）和改色；删除默认种子标签同样允许。`tagUsageCount(meta,id)` 统计工作区数。颜色用原生 `<input type=color>` + hex 输入 + 5 个语义预设；自定义色通过 `paintTag()` 写元素内联 `--qa-ws-tag`，不要只依赖 `data-color`。
 - 原生菜单：工作区行由 `@deepseek-ai/dsh-client-ui-workspace` 渲染，菜单由 `@deepseek-ai/dsh-client-ui-context-menu` 的 `ctx.contextMenus` 服务承载；没有 workspace 行级 slot。插件在 `ctx.inject(['contextMenus'])` 里 `register({id:'quick-action.workspace-tags', target:'workspace', order:250})`，顺序落在「在 Finder 中显示」(200) 与「删除工作区」(300) 之间；图标通过 `ctx.slots.inject('contextMenu.icon')` 注册。**不要改成 DOM 增补菜单**；服务不可用时由快速查看 / 行尾 `+N` 提供编辑入口。
 - DOM：**不要独立工具条**（v0.5.13 删除 `.qa-ws-bar` 行）。筛选入口是 header 内的绝对定位漏斗按钮 `[data-qa-ws-filter-entry]`，位置在 searchSlot 左侧（与铃铛同一行，按 search/header 的 rect 计算）；行尾胶囊 `.qa-ws-tags` 由 `placeWsTagHolder()` 固定为工作区行的**最后一个子元素**（排在原生 `rowActions` 的「⋯ / +」之后，行最右侧），有标签的行由 CSS `:has(> .qa-ws-tags)` 让 `rowActions` 常驻占位、未悬停时 `visibility:hidden`，悬停只切换可见性，**不要再插到 `projectText` 与 `rowActions` 之间**——否则悬停出现按钮时标签会被往左推。筛选面板 / 快速查看 / 编辑器均挂 `document.body`，不用 `.qa-host` 的 `--qa-*` 变量，直接用 `--dsw-alias-*` + `color-mix`。计数与批量开合在筛选面板 footer，不回到行内。
-- **按标签查看（v0.6.0，路线 A）**：视图切换在**筛选面板顶部**的「视图」分段控件（`[data-qa-ws-view]`），不在标题行加图标。复用原生工作区行，只把 `groupSection` 在 `[role=tree]` 内重排、插入 `.qa-tv-head` 组头；**不要自绘行**。开关/折叠存 `localStorage['dsh-quick-action.tagview.v1']`（`{version:1, enabled, collapsed}`），不写进标签数据。
+- **按标签查看（v0.6.0，路线 A）**：视图切换在**筛选面板顶部**的「视图」分段控件（`[data-qa-ws-view]`，选项为「宿主默认 / 按标签查看」），不在标题行加图标。复用原生工作区行，只把 `groupSection` 在 `[role=tree]` 内重排、插入 `.qa-tv-head` 组头；**不要自绘行**。开关/折叠存 `localStorage['dsh-quick-action.tagview.v1']`（`{version:1, enabled, collapsed}`），不写进标签数据。
   - 归组：按 `assignment[0]`（首个标签）单归属（用户已接受）；`未标注` 组置底并包含宿主的 `ungrouped` section；空标签组不渲染；筛选后 `visible=0` 的组头隐藏（`hidden`），计数显示 `命中/总数`。
-  - 组头：`.qa-tv-head` = 折叠箭头 + `.qa-ws-dot` 语义色点 + 名称 + 未读点 + 计数；`aria-expanded` 表示折叠；点击只改 `collapsed` 并落盘。组顺序 `tagOrder`（新标签追加），**组内顺序跟 `ctx.workspaces.list.items`**（拖拽后的权威顺序），不要用当前 DOM 顺序——视图开启时 DOM 已被重排。
+  - 组头：`.qa-tv-head` = 折叠箭头 + **胶囊标签**（`span.qa-ws-tag.qa-tv-tag`，复用行尾 chip 的圆角/内边距/字号/边框/语义色与自定义色，`paintTag` 着色，不要另造 `.qa-tv-dot`）+ 右侧 `.qa-tv-meta`（未读点 + 计数）；`aria-expanded` 表示折叠；点击只改 `collapsed` 并落盘。组顺序 `tagOrder`（新标签追加），**组内顺序跟 `ctx.workspaces.list.items`**（拖拽后的权威顺序），不要用当前 DOM 顺序——视图开启时 DOM 已被重排。
   - 折叠用 `data-qa-tv-hidden` + `[data-qa-tv-hidden]{display:none!important}`；**绝不能用 `hidden`**（`applyWsFiltering` 每轮会把 `hidden` 重置为 false）。批量开合跳过 `[data-qa-tv-hidden]` 里的行。
   - 兼容：只在「按工作区」生效（所有 section 都是 tree 直接子节点）；`treeMode`/单列表/搜索时 `clearTagView` 移除组头并保留开关，回来自动恢复；面板里 tag 按钮禁用 + `wsViewTreeHint`。原生拖拽期间 `wsTagViewDragging` 暂停重排，document `dragend`/`drop` 后恢复。
   - 关闭/暂停时按 `ctx.workspaces.list.items` 顺序恢复 section（`ungrouped` 置底，不在 items 里的 section 保持相对顺序）；不要在搜索/树模式强行恢复（React 会重建）。
