@@ -774,7 +774,7 @@ console.log('reveal scroll tests: ok')
 }
 console.log('workspace meta parse tests: ok')
 
-// 29. 工作区筛选：标签 AND、未标注兜底、搜索、未读/运行中
+// 29. 工作区筛选：标签之间 OR、其它条件 AND、未标注兜底、搜索、未读/运行中
 {
   const meta = mod.parseWorkspaceMeta(JSON.stringify({
     version: 1,
@@ -804,8 +804,10 @@ console.log('workspace meta parse tests: ok')
 
   assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, {}).ids, ['w1', 'w2', 'w3'])
   assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client'] }).ids, ['w1', 'w2'])
-  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'plugin'] }).ids, ['w1'], '多标签 AND')
-  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'research'] }).ids, [], 'AND 无交集')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'plugin'] }).ids, ['w1', 'w2'], '多标签 OR：任一命中')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'research'] }).ids, ['w1', 'w2'], 'OR 不受未命中标签影响')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['plugin'] }).ids, ['w1'], '单标签行为不变')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'plugin'], unread: true }).ids, ['w1'], '标签 OR 组与有未读之间仍是 AND')
   assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { untagged: true }).ids, ['w3'], '未标注兜底')
   assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { unread: true }).ids, ['w1', 'w3'])
   assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { running: true }).ids, ['w1'])
@@ -823,7 +825,7 @@ console.log('workspace meta parse tests: ok')
 }
 console.log('workspace filter tests: ok')
 
-// 30. controller：三标签上限、AND 筛选状态、已删除工作区清理、落盘
+// 30. controller：三标签上限、筛选状态、已删除工作区清理、落盘
 {
   const WS = mod.workspaceStorageKey
   storage.values = {
@@ -1115,7 +1117,7 @@ console.log('workspace tree filter tests: ok')
 console.log('workspace filter scroll tests: ok')
 
 
-// 38. 标签筛选 toggle：单选开关、多选 AND 取消其中一个、行尾/面板共用
+// 38. 标签筛选 toggle：单选开关、多选 OR 取消其中一个、行尾/面板共用
 {
   const WS = mod.workspaceStorageKey
   storage.values = {
@@ -1150,11 +1152,11 @@ console.log('workspace filter scroll tests: ok')
   assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w1', 'w2', 'w3'])
   assert.equal(ctrl.toggleFilterTag('a'), true)
   assert.equal(ctrl.toggleFilterTag('b'), true)
-  assert.deepEqual(ctrl.filter().tagIds, ['a', 'b'], '多选为 AND')
-  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'])
+  assert.deepEqual(ctrl.filter().tagIds, ['a', 'b'], '多选为 OR')
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w1', 'w2'], 'a + b 显示并集')
   assert.equal(ctrl.toggleFilterTag('a'), true)
-  assert.deepEqual(ctrl.filter().tagIds, ['b'], '取消 AND 中的一个标签')
-  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'])
+  assert.deepEqual(ctrl.filter().tagIds, ['b'], '取消 OR 中的一个标签')
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'], '取消 a 后只剩 b 的结果')
   assert.equal(ctrl.toggleFilterTag('b'), true)
   assert.equal(ctrl.filterActive(), false)
 }
