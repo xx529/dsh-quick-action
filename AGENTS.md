@@ -140,15 +140,16 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 测试：`fuzzyMatch` / `filterSwitcher` / `switcherRows` 在 `tests/controller.test.mjs` 第 20–21 组；`markAllRead` 的「只清完成未读、不碰审批/回答/运行中」在第 2b 组。
 
 
-## 10. 工作区标签 / 筛选（v0.5.10）
+## 10. 工作区标签 / 筛选（v0.5.11）
 
 - 设计原型：`docs/prototype/workspace-organizer/`（README 有 B 方案对比、交互规格与 7 张截图）；本功能按 B 标签方案实现，不新增用户自定义分组。
-- 数据：`localStorage['dsh-quick-action.workspaces.v1']`，结构 `{version:1, updatedAt, tags{id:{name,color,at}}, tagOrder[], assignment{wid:[tagId]}, assignAt{wid:ms}, removed{wid:ms}}`。只存 workspaceId / tagId，不存 path/title；每工作区最多 3 个标签（`WS_TAG_LIMIT`），颜色仅 `blue/violet/green/amber/gray`。首次运行播种客户/插件/研究/实验/系统；显式空 `tags` 不重新播种。
-- 纯逻辑全在 controller 外的 helper（`parseWorkspaceMeta` / `mergeWorkspaceMeta` / `pruneWorkspaceMeta` / `filterWorkspaces` / `batchExpansion` 等），`createController` 只代理状态；不要把这些逻辑搬进 `install`。多窗口按 `tag.at` / `assignAt` LWW；删除工作区写 `removed` 墓碑，否则旧窗口的 `saveWorkspaceNow()` 合并会把分配复活。`sync()` 只在 workspaces `phase==='ready'` 且 `items.length>0` 时清理，避免启动瞬间误清空。
+- 数据：`localStorage['dsh-quick-action.workspaces.v1']`，结构 `{version:1, updatedAt, tags{id:{name,color,at}}, tagOrder[], assignment{wid:[tagId]}, assignAt{wid:ms}, removed{wid:ms}, tagRemoved{tagId:ms}}`。只存 workspaceId / tagId，不存 path/title；每工作区最多 3 个标签（`WS_TAG_LIMIT`），颜色支持 `blue/violet/green/amber/gray` 语义色或 `#RRGGBB`（三位 hex 自动展开）。首次运行播种客户/插件/研究/实验/系统；显式空 `tags` 不重新播种。
+- 纯逻辑全在 controller 外的 helper（`parseWorkspaceMeta` / `mergeWorkspaceMeta` / `pruneWorkspaceMeta` / `filterWorkspaces` / `batchExpansion` 等），`createController` 只代理状态；不要把这些逻辑搬进 `install`。多窗口按 `tag.at` / `assignAt` LWW；删除工作区写 `removed` 墓碑，删除标签写 `tagRemoved` 墓碑，否则旧窗口的 `saveWorkspaceNow()` 合并会把分配/标签复活。删除标签要同时清理所有 `assignment` 并把受影响工作区的 `assignAt` 提到删除时间。`sync()` 只在 workspaces `phase==='ready'` 且 `items.length>0` 时清理，避免启动瞬间误清空。
+- 管理：编辑器支持重命名、删除（确认条 + usage 数 + 清理 assignment）和改色；删除默认种子标签同样允许。`tagUsageCount(meta,id)` 统计工作区数。颜色用原生 `<input type=color>` + hex 输入 + 5 个语义预设；自定义色通过 `paintTag()` 写元素内联 `--qa-ws-tag`，不要只依赖 `data-color`。
 - 原生菜单：工作区行由 `@deepseek-ai/dsh-client-ui-workspace` 渲染，菜单由 `@deepseek-ai/dsh-client-ui-context-menu` 的 `ctx.contextMenus` 服务承载；没有 workspace 行级 slot。插件在 `ctx.inject(['contextMenus'])` 里 `register({id:'quick-action.workspace-tags', target:'workspace', order:250})`，顺序落在「在 Finder 中显示」(200) 与「删除工作区」(300) 之间；图标通过 `ctx.slots.inject('contextMenu.icon')` 注册。**不要改成 DOM 增补菜单**；服务不可用时由快速查看 / 行尾 `+N` 提供编辑入口。
-- DOM：工具条 `.qa-ws-bar` 插在 `[data-slot="sidebar.workspaces"] sectionHeader` 与 `[data-sidebar-list-area]` 之间；行尾胶囊 `.qa-ws-tags` 插在工作区行的 `projectText` 与 `rowActions` 之间；筛选面板 / 快速查看 / 编辑器均挂 `document.body`，不用 `.qa-host` 的 `--qa-*` 变量，直接用 `--dsw-alias-*` + `color-mix`。
-- 视图限制：v1 只在宿主「按工作区」视图启用。检测到嵌套 `groupSection`（工作区树）或顶层工作区组数少于 `workspaces.list.items`（树折叠 / 仅归档空组）时隐藏工具条并移除行装饰；单列表没有工作区行，原生会话搜索接管列表时同样收起，筛选状态保留。**不要**在树模式下按父组隐藏，否则会连带子工作区。
+- DOM：工具条 `.qa-ws-bar` 插在 sectionHeader 之后（父节点是 header 的父节点，不要和 `seat` 直接比较，否则每轮 refresh 会重复插入）；行尾胶囊 `.qa-ws-tags` 插在工作区行的 `projectText` 与 `rowActions` 之间；筛选面板 / 快速查看 / 编辑器均挂 `document.body`，不用 `.qa-host` 的 `--qa-*` 变量，直接用 `--dsw-alias-*` + `color-mix`。
+- 视图限制：v1 只在宿主「按工作区」视图启用。稳定判定在纯函数 `workspaceOrganizerSupport()`：有 seat/header/listArea/tree、有 `data-row-key^="workspace:"` 行、无嵌套 `groupSection`、非搜索态才启用。**不要再比较 `workspaces.items.length` 与 DOM 组数**：宿主可能暂时少渲染工作区，v0.5.10 曾因此把整个工具条误杀（v0.5.11 修复）。单列表没有工作区行，工作区树有嵌套组，原生搜索接管时同样收起；筛选状态保留。
 - 过滤：隐藏的是 `groupSection`（同时覆盖工作区行与它的会话行）；用 `data-qa-ws-hidden` + `[data-qa-ws-hidden]{display:none!important}`，不要只靠 `hidden`（宿主 CSS 可能覆盖）。批量开合只遍历 `!hidden` 且无该属性的组，调用原生 `row.click()`（ProjectRow 的 onClick 只切展开态），不要直接改 `aria-expanded` / React 状态。
 - MutationObserver 幂等：`refreshWorkspaceOrganizer()` 每轮只做必要变更；文本用 `setText()`、属性用 `attr()` 先比较再写，批量按钮 SVG 只在 `data-icon` 变化时重建，避免 observer 自激。行点击、标签点击、菜单打开、右键、行操作 hover、滚动、筛选都要正确收/开浮层。
 - 交互入口：`window.__dshQuickAction.workspaceOrganizer()` 查看 meta/filter/result/visible/batch；`window.__dshQuickAction.openTagEditor('<workspaceId>')` 可直接打开编辑器做人工验证。
-- 测试：`tests/controller.test.mjs` 的 `workspace meta parse` / `workspace filter` / `workspace controller` / `workspace merge` / `workspace batch` 五组；改数据/筛选/上限/清理/批量语义时必须同步补测。
+- 测试：`tests/controller.test.mjs` 的 `workspace meta parse` / `workspace filter` / `workspace controller` / `workspace merge` / `workspace batch` / `workspace tag management` / `workspace tag controller management` / `workspace organizer support` 八组；改数据/筛选/上限/清理/批量/颜色/删除语义时必须同步补测。

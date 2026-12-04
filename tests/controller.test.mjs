@@ -941,3 +941,130 @@ console.log('workspace merge tests: ok')
   assert.equal(visibleRows.some((row) => row.id === 'w3'), false, '非筛选结果不会被批量操作')
 }
 console.log('workspace batch tests: ok')
+
+// 33. 自定义颜色：hex 规范化/持久化、重命名、删除清理 assignment 与墓碑
+{
+  const meta = mod.parseWorkspaceMeta(JSON.stringify({
+    version: 1,
+    tags: {
+      client: { name: '客户', color: '#FF8800', at: 1 },
+      plugin: { name: '插件', color: '#abc', at: 2 },
+      bad: { name: '坏色', color: 'not-a-color', at: 3 },
+    },
+    tagOrder: ['client', 'plugin', 'bad'],
+    assignment: { w1: ['client', 'plugin'], w2: ['client'], w3: ['plugin'] },
+    assignAt: { w1: 10, w2: 11, w3: 12 },
+  }), 'zh')
+  assert.equal(meta.tags.client.color, '#ff8800', 'hex 颜色小写持久化')
+  assert.equal(meta.tags.plugin.color, '#aabbcc', '三位 hex 展开为六位')
+  assert.equal(meta.tags.bad.color, 'gray', '非法颜色回退灰色')
+  assert.equal(mod.normalizeColorInput('#ABC'), '#aabbcc')
+  assert.equal(mod.normalizeColorInput('red'), '')
+  assert.equal(mod.isHexColor('#123456'), true)
+  assert.equal(mod.isHexColor('#12345'), false)
+
+  const recolored = mod.setWorkspaceTagColor(meta, 'client', '#00AAFF', 100)
+  assert.equal(recolored.error, undefined)
+  assert.equal(recolored.meta.tags.client.color, '#00aaff')
+  assert.equal(recolored.meta.assignment.w1[0], 'client', '改色不影响分配')
+  assert.equal(mod.setWorkspaceTagColor(meta, 'client', 'nope', 101).error, 'color')
+  assert.equal(mod.setWorkspaceTagColor(meta, 'missing', '#ffffff', 102).error, 'missing')
+
+  const renamed = mod.renameWorkspaceTag(recolored.meta, 'client', '核心客户', 103)
+  assert.equal(renamed.error, undefined)
+  assert.equal(renamed.meta.tags.client.name, '核心客户')
+  assert.deepEqual(renamed.meta.assignment.w1, ['client', 'plugin'])
+  assert.equal(mod.renameWorkspaceTag(recolored.meta, 'client', '插件', 104).error, 'duplicate')
+  assert.equal(mod.renameWorkspaceTag(recolored.meta, 'client', '', 105).error, 'invalid')
+  assert.equal(mod.renameWorkspaceTag(recolored.meta, 'missing', 'X', 106).error, 'missing')
+
+  const deleted = mod.deleteWorkspaceTag(recolored.meta, 'client', 200)
+  assert.equal(deleted.tags.client, undefined, '删除标签定义')
+  assert.deepEqual(deleted.tagOrder.indexOf('client'), -1, '删除标签顺序')
+  assert.deepEqual(deleted.assignment.w1, ['plugin'], '从有该标签的工作区移除')
+  assert.deepEqual(deleted.assignment.w2, [], '只剩该标签的工作区变为空分配')
+  assert.ok(deleted.tagRemoved.client > 0, '写标签删除墓碑')
+  assert.equal(mod.tagUsageCount(recolored.meta, 'client'), 2)
+
+  // 旧窗口整表写回时，墓碑压过旧标签/旧分配，不会复活
+  const remoteOld = mod.parseWorkspaceMeta(JSON.stringify({
+    version: 1,
+    tags: { client: { name: '客户', color: '#ff8800', at: 1 } },
+    tagOrder: ['client'],
+    assignment: { w1: ['client'], w2: ['client'] },
+    assignAt: { w1: 10, w2: 11 },
+  }), 'zh')
+  const mergedBack = mod.mergeWorkspaceMeta(deleted, remoteOld)
+  assert.equal(mergedBack.tags.client, undefined, '墓碑阻止旧窗口复活标签')
+  assert.deepEqual(mergedBack.assignment.w1, ['plugin'], '旧分配里的 client 被墓碑清理，其它标签保留')
+  assert.deepEqual(mergedBack.assignment.w2, [], '只剩被删标签的工作区保持空分配')
+
+  const fresh = mod.parseWorkspaceMeta(JSON.stringify({ version: 1, tags: {}, tagOrder: [], assignment: {} }), 'zh')
+  assert.deepEqual(fresh.tags, {}, '显式空标签仍不播种')
+}
+console.log('workspace tag management tests: ok')
+
+// 34. controller：删除标签清理 assignment、清除筛选；自定义颜色通过 controller 持久化
+{
+  const WS = mod.workspaceStorageKey
+  storage.values = {
+    'dsh-quick-action.tabs.v1': JSON.stringify({ version: 1, enabled: true, ids: [], active: null }),
+    [WS]: JSON.stringify({
+      version: 1,
+      tags: {
+        client: { name: '客户', color: 'blue', at: 1 },
+        plugin: { name: '插件', color: '#FF8800', at: 2 },
+      },
+      tagOrder: ['client', 'plugin'],
+      assignment: { w1: ['client', 'plugin'], w2: ['client'] },
+      assignAt: { w1: 10, w2: 11 },
+    }),
+  }
+  const list = { phase: 'ready', ids: [], byId: {} }
+  const workspaces = {
+    phase: 'ready',
+    items: [
+      { workspaceId: 'w1', title: 'One', path: '/x/one', sessionIds: [] },
+      { workspaceId: 'w2', title: 'Two', path: '/x/two', sessionIds: [] },
+    ],
+    archivedSessionIds: [],
+  }
+  const ctrl = mod.createController(makeCtx({ list, workspaces }).ctx, { storage, lang: () => 'zh' })
+  assert.equal(ctrl.tagUsage('client'), 2)
+  assert.equal(ctrl.filteredWorkspaces().ids.length, 2)
+  assert.equal(ctrl.setFilter({ tagIds: ['client'] }), true)
+  assert.equal(ctrl.deleteTag('client'), true)
+  assert.deepEqual(ctrl.filter().tagIds, [], '删除当前筛选标签时同步清除筛选条件')
+  assert.deepEqual(ctrl.workspaceTags('w1').map((tag) => tag.id), ['plugin'])
+  assert.deepEqual(ctrl.workspaceTags('w2'), [])
+  assert.equal(ctrl.workspaceTags('w1')[0].color, '#ff8800', '自定义颜色读回')
+  assert.equal(ctrl.setTagColor('plugin', '#123ABC').error, undefined)
+  assert.equal(ctrl.workspaceTags('w1')[0].color, '#123abc')
+  assert.equal(ctrl.renameTag('plugin', '插件核心').error, undefined)
+  assert.equal(ctrl.workspaceTags('w1')[0].name, '插件核心')
+  ctrl.flush()
+  const saved = JSON.parse(storage.getItem(WS))
+  assert.equal(saved.tags.client, undefined, '删除标签已落盘')
+  assert.deepEqual(saved.assignment.w1, ['plugin'])
+  assert.equal(saved.tags.plugin.color, '#123abc', '自定义颜色已落盘')
+  assert.equal(saved.tags.plugin.name, '插件核心', '重命名已落盘')
+  assert.ok(saved.tagRemoved.client > 0, '删除墓碑已落盘')
+}
+console.log('workspace tag controller management tests: ok')
+
+// 35. 筛选条视图支持：不能因宿主少渲染工作区而误杀；树/搜索/无行才禁用
+{
+  const ok = mod.workspaceOrganizerSupport({
+    hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true,
+    workspaceRows: true, nestedSections: false, searchActive: false,
+    itemsCount: 29, rowCount: 27,
+  })
+  assert.equal(ok.ok, true, '工作区行存在时启用，不再比较 items/row 数量')
+  assert.equal(ok.reason, 'workspace')
+  assert.equal(mod.workspaceOrganizerSupport({ hasSeat: false, hasHeader: true }).reason, 'missing-sidebar')
+  assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: true, searchActive: true }).reason, 'search-active')
+  assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: true, nestedSections: true }).reason, 'workspace-tree')
+  assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: true, workspaceRows: false }).reason, 'no-workspace-rows')
+  assert.equal(mod.workspaceOrganizerSupport({ hasSeat: true, hasHeader: true, hasListArea: true, hasTree: false, workspaceRows: false }).reason, 'missing-tree')
+}
+console.log('workspace organizer support tests: ok')
