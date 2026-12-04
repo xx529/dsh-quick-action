@@ -1175,3 +1175,47 @@ console.log('workspace tag toggle tests: ok')
   assert.match(clientSource, /ctrl\.toggleFilterTag\(id\);/, '行尾标签使用 toggle')
 }
 console.log('workspace organizer chrome tests: ok')
+
+// 40. 行尾标签固定在操作按钮右侧：Holder 是行内最后一个子元素（DOM 顺序/位置断言）
+{
+  function fakeRow(children) {
+    const row = {
+      children: children.slice(),
+      parentNode: null,
+      append(child) {
+        if (child.parentNode && child.parentNode !== row) {
+          const old = child.parentNode.children
+          const idx = old.indexOf(child)
+          if (idx >= 0) old.splice(idx, 1)
+        }
+        const idx = row.children.indexOf(child)
+        if (idx >= 0) row.children.splice(idx, 1)
+        row.children.push(child)
+        child.parentNode = row
+      },
+      get lastElementChild() { return row.children[row.children.length - 1] || null },
+    }
+    for (const child of children) child.parentNode = row
+    return row
+  }
+  const text = { name: 'projectText' }
+  const actions = { name: 'rowActions' }
+  const holder = { name: 'qa-ws-tags' }
+  const row = fakeRow([text, actions])
+  mod.placeWsTagHolder(row, holder)
+  assert.deepEqual(row.children.map((c) => c.name), ['projectText', 'rowActions', 'qa-ws-tags'], 'Holder 排在操作按钮之后')
+  assert.equal(row.lastElementChild, holder, 'Holder 是行尾最后一个子元素')
+  mod.placeWsTagHolder(row, holder)
+  assert.deepEqual(row.children.map((c) => c.name), ['projectText', 'rowActions', 'qa-ws-tags'], '重复 refresh 不改变顺序/不重复插入')
+  const holder2 = { name: 'qa-ws-tags' }
+  const row2 = fakeRow([text, holder2, actions])
+  mod.placeWsTagHolder(row2, holder2)
+  assert.deepEqual(row2.children.map((c) => c.name), ['projectText', 'rowActions', 'qa-ws-tags'], '旧版插在操作区前的位置会迁到末尾')
+  // 行尾容器固定槽位：操作区始终占位（默认不可见），悬停只切可见性。
+  assert.match(clientSource, /\[class\*="projectRow"\]:has\(> \.qa-ws-tags\) > \[class\*="rowActions"\]/, '有标签的行操作区常驻占位')
+  assert.match(clientSource, /visibility:hidden/, '未悬停时操作区隐藏但保留宽度')
+  assert.match(clientSource, /:hover > \[class\*="rowActions"\]/, '悬停只切换操作区可见性')
+  assert.doesNotMatch(clientSource, /row\.insertBefore\(holder, actions\)/, '不再把 Holder 插到操作按钮之前')
+  assert.match(clientSource, /row\.append\(holder\)/, 'Holder 追加到行尾')
+}
+console.log('workspace tag holder placement tests: ok')
