@@ -140,7 +140,7 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 测试：`fuzzyMatch` / `filterSwitcher` / `switcherRows` 在 `tests/controller.test.mjs` 第 20–21 组；`markAllRead` 的「只清完成未读、不碰审批/回答/运行中」在第 2b 组。
 
 
-## 10. 工作区标签 / 筛选（v0.5.15） / 按标签查看（v0.6.0）
+## 10. 工作区标签 / 筛选（v0.5.15） / 按标签查看（v0.6.0，v0.6.1 补 dispose 恢复）
 
 - 设计原型：`docs/prototype/workspace-organizer/`（README 有 B 方案对比、交互规格与 7 张截图）；本功能按 B 标签方案实现，不新增用户自定义分组。
 - 数据：`localStorage['dsh-quick-action.workspaces.v1']`，结构 `{version:1, updatedAt, tags{id:{name,color,at}}, tagOrder[], assignment{wid:[tagId]}, assignAt{wid:ms}, removed{wid:ms}, tagRemoved{tagId:ms}}`。只存 workspaceId / tagId，不存 path/title；每工作区最多 3 个标签（`WS_TAG_LIMIT`），颜色支持 `blue/violet/green/amber/gray` 语义色或 `#RRGGBB`（三位 hex 自动展开）。首次运行播种客户/插件/研究/实验/系统；显式空 `tags` 不重新播种。

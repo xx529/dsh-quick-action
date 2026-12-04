@@ -57,7 +57,7 @@ node tests/controller.test.mjs
 
 desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
 
-- 本机当前安装 `github:xx529/dsh-quick-action#v0.6.0`（profile 的 `node_modules/dsh-quick-action` 是真实目录，版本 0.6.0）；含工作区标签 B 方案、原生「⋯」菜单「编辑标签」、标签删除/重命名/自定义颜色、树视图过滤、header 筛选入口、跟随筛选的批量开合与筛选面板内的「按标签查看」；
+- 本机当前安装 `github:xx529/dsh-quick-action#v0.6.1`（profile 的 `node_modules/dsh-quick-action` 是真实目录，版本 0.6.1）；含工作区标签 B 方案、原生「⋯」菜单「编辑标签」、标签删除/重命名/自定义颜色、树视图过滤、header 筛选入口、跟随筛选的批量开合与筛选面板内的「按标签查看」；
 - `⇧Tab` 权限循环已用 GitHub tag 重新安装并刷新页面实测通过（工作区内修改 → 完全权限 → 仅可查看 → 工作区内修改，测试后已恢复原模式）；
 - v0.5.7 关闭标签持久化修复已安装：关闭墓碑写入独立键、跨实例合并、关闭立即落盘；并用真实 47 个历史标签模拟验证旧快照不会复活已关闭标签；
 - v0.5.8 补齐活动标签跟随：启动/resize/布局就绪后按 `.qa-tab[data-active=true]` 的位置精确调整 `.qa-list` 的 scrollLeft；实机关闭 1 个标签验证主键 47→46、独立墓碑键同步写入。
@@ -69,6 +69,7 @@ desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
 - v0.5.14 面板点击修复：面板标签不再依赖 click（会被宿主点击路径/重渲染吞掉），改为 document 捕获 pointerdown 直接 toggle；键盘/辅助技术用 detail=0 的 click 兜底；`window.__dshQuickAction.workspaceOrganizer().lastPanelClick` 与 `console.debug` 记录 tagId、before/after filter、changed、target，便于一次定位。
 - v0.5.15 筛选语义：多个标签之间改为 OR（union），标签组与有未读/运行中/未标注/搜索之间保持 AND；同时更新面板标签组文案与 header 漏斗 tooltip，计数仍按实际匹配工作区计算。
 - v0.6.0 按标签查看：筛选面板顶部新增视图切换（按工作区 / 按标签查看）；开启后按首个标签重排原生 `groupSection`、插入可折叠组头（色点/计数/未读点），未标注置底、空标签组不渲染、筛选计数 N/M；关闭恢复宿主顺序；树/单列表/搜索暂停，拖拽期间暂停重排；修复筛选面板首个标签按钮不挂载的问题。
+- v0.6.1 按标签查看补强：插件 dispose/停用时按宿主顺序恢复 section；组头读屏文案补充未读数量；单测补 dispose 恢复断言。
 - 包本体在 `~/.dsh/profiles/desktop/node_modules/dsh-quick-action`，行插入由包内 `cordis.patch.yml` 提供；
 - 旧的 vendor 克隆、`node_modules` 软链、profile `cordis.patch.yml` 里的手工 insert 段都已清理。
 
