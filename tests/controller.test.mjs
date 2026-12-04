@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 globalThis.window = {
   __ModuleLoader__: {
@@ -7,6 +8,7 @@ globalThis.window = {
 }
 await import('../lib/client.js')
 const def = globalThis.__def
+const clientSource = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
 const mod = def.factory(() => ({
   createElement: () => null,
   useState: () => [0, () => {}],
@@ -1110,3 +1112,61 @@ console.log('workspace tree filter tests: ok')
   assert.deepEqual(mod.workspaceBatchSelection(['ungrouped'], { active: true, ids: [], ungrouped: true }), ['ungrouped'])
 }
 console.log('workspace filter scroll tests: ok')
+
+
+// 38. 标签筛选 toggle：单选开关、多选 AND 取消其中一个、行尾/面板共用
+{
+  const WS = mod.workspaceStorageKey
+  storage.values = {
+    'dsh-quick-action.tabs.v1': JSON.stringify({ version: 1, enabled: true, ids: [], active: null }),
+    [WS]: JSON.stringify({
+      version: 1,
+      tags: {
+        a: { name: 'A', color: 'blue', at: 1 },
+        b: { name: 'B', color: 'green', at: 2 },
+      },
+      tagOrder: ['a', 'b'],
+      assignment: { w1: ['a'], w2: ['a', 'b'], w3: [] },
+      assignAt: { w1: 1, w2: 2, w3: 3 },
+    }),
+  }
+  const list = { phase: 'ready', ids: [], byId: {} }
+  const workspaces = {
+    phase: 'ready',
+    items: [
+      { workspaceId: 'w1', title: 'One', path: '/x/one', sessionIds: [] },
+      { workspaceId: 'w2', title: 'Two', path: '/x/two', sessionIds: [] },
+      { workspaceId: 'w3', title: 'Three', path: '/x/three', sessionIds: [] },
+    ],
+    archivedSessionIds: [],
+  }
+  const ctrl = mod.createController(makeCtx({ list, workspaces }).ctx, { storage, lang: () => 'zh' })
+  assert.equal(ctrl.toggleFilterTag('a'), true)
+  assert.deepEqual(ctrl.filter().tagIds, ['a'])
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w1', 'w2'])
+  assert.equal(ctrl.toggleFilterTag('a'), true, '再次点击同一个标签是取消')
+  assert.deepEqual(ctrl.filter().tagIds, [])
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w1', 'w2', 'w3'])
+  assert.equal(ctrl.toggleFilterTag('a'), true)
+  assert.equal(ctrl.toggleFilterTag('b'), true)
+  assert.deepEqual(ctrl.filter().tagIds, ['a', 'b'], '多选为 AND')
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'])
+  assert.equal(ctrl.toggleFilterTag('a'), true)
+  assert.deepEqual(ctrl.filter().tagIds, ['b'], '取消 AND 中的一个标签')
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'])
+  assert.equal(ctrl.toggleFilterTag('b'), true)
+  assert.equal(ctrl.filterActive(), false)
+}
+console.log('workspace tag toggle tests: ok')
+
+// 39. 结构回归：独立工具条不再挂载；筛选入口在 header；面板批量/直接 toggle 存在
+{
+  assert.match(clientSource, /data-qa-ws-filter-entry/, 'header 筛选按钮标记存在')
+  assert.match(clientSource, /ensureWsHeaderFilter\(info\)/, 'refresh 会挂 header 筛选按钮')
+  assert.match(clientSource, /wsPanelBatchBtn/, '筛选面板保留批量按钮')
+  assert.doesNotMatch(clientSource, /buildWsBar\(\);/, '不再创建独立工具条')
+  assert.doesNotMatch(clientSource, /renderWsBar\(info\);/, '不再渲染独立工具条')
+  assert.match(clientSource, /btn\.addEventListener\('click', function \(event\) \{[\s\S]{0,500}?ctrl\.toggleFilterTag\(tag\.id\)/, '面板标签有直接 toggle 监听')
+  assert.match(clientSource, /ctrl\.toggleFilterTag\(id\);/, '行尾标签使用 toggle')
+}
+console.log('workspace organizer chrome tests: ok')
