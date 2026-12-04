@@ -274,7 +274,8 @@ console.log('read mode default tests: ok')
 // 12b. tokenAge: 从 qa-<毫秒>-<随机> 解析上次启动时间
 {
   assert.equal(mod.tokenAge('qa-1000-abc', 3000), 2000)
-  assert.equal(mod.tokenAge('qa-1000-abc'), Date.now() - 1000 > 0 ? mod.tokenAge('qa-1000-abc') : -1)
+  const tokenNow = Date.now()
+  assert.equal(mod.tokenAge('qa-1000-abc', tokenNow), tokenNow - 1000)
   assert.equal(mod.tokenAge('bogus', 3000), -1)
   assert.equal(mod.tokenAge(null, 3000), -1)
 }
@@ -1166,7 +1167,9 @@ console.log('workspace tag toggle tests: ok')
   assert.match(clientSource, /wsPanelBatchBtn/, '筛选面板保留批量按钮')
   assert.doesNotMatch(clientSource, /buildWsBar\(\);/, '不再创建独立工具条')
   assert.doesNotMatch(clientSource, /renderWsBar\(info\);/, '不再渲染独立工具条')
-  assert.match(clientSource, /btn\.addEventListener\('click', function \(event\) \{[\s\S]{0,500}?ctrl\.toggleFilterTag\(tag\.id\)/, '面板标签有直接 toggle 监听')
+  assert.match(clientSource, /function onPanelPointer\(event\)/, '面板标签使用 document 捕获 pointerdown')
+  assert.match(clientSource, /handlePanelTagToggle\(tag\.getAttribute\('data-qa-ws-panel-tag'\), 'pointerdown', event\)/, '面板 pointerdown 执行 toggle')
+  assert.match(clientSource, /lastPanelClick: wsLastPanelClick/, '调试出口暴露 lastPanelClick')
   assert.match(clientSource, /ctrl\.toggleFilterTag\(id\);/, '行尾标签使用 toggle')
 }
 console.log('workspace organizer chrome tests: ok')

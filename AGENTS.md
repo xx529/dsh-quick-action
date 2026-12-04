@@ -140,7 +140,7 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 测试：`fuzzyMatch` / `filterSwitcher` / `switcherRows` 在 `tests/controller.test.mjs` 第 20–21 组；`markAllRead` 的「只清完成未读、不碰审批/回答/运行中」在第 2b 组。
 
 
-## 10. 工作区标签 / 筛选（v0.5.13）
+## 10. 工作区标签 / 筛选（v0.5.14）
 
 - 设计原型：`docs/prototype/workspace-organizer/`（README 有 B 方案对比、交互规格与 7 张截图）；本功能按 B 标签方案实现，不新增用户自定义分组。
 - 数据：`localStorage['dsh-quick-action.workspaces.v1']`，结构 `{version:1, updatedAt, tags{id:{name,color,at}}, tagOrder[], assignment{wid:[tagId]}, assignAt{wid:ms}, removed{wid:ms}, tagRemoved{tagId:ms}}`。只存 workspaceId / tagId，不存 path/title；每工作区最多 3 个标签（`WS_TAG_LIMIT`），颜色支持 `blue/violet/green/amber/gray` 语义色或 `#RRGGBB`（三位 hex 自动展开）。首次运行播种客户/插件/研究/实验/系统；显式空 `tags` 不重新播种。
@@ -151,7 +151,8 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 视图支持：稳定判定在纯函数 `workspaceOrganizerSupport()`，只要求 seat/header/listArea/tree、有 `data-row-key^="workspace:"` 行且非搜索态；**不要再比较 `workspaces.items.length` 与 DOM 组数**。工作区树也启用（mode `workspace-tree`）。单列表没有工作区行、原生搜索接管时收起；筛选状态保留。
 - 树过滤：`applyWsFiltering()` 用 `workspaceFilterVisibility(nodes)` 做祖先感知：节点 `{id,parentId,match}`；父组自身不匹配但有匹配后代时仍可见（作为路径），但只显示父行、隐藏父组自己的 session/overflow 行；不匹配且无匹配后代的整棵子树隐藏。匹配节点自己的会话照常显示。**不要**对整个 groupSection 一刀切隐藏父组。宿主折叠的树子节点不渲染，折叠子树无法被过滤展开；这是 v1 限制，需要展开后再筛。
 - 点击稳定性：header 漏斗按钮拦截 `pointerdown`/`mousedown`（`stopPropagation` + mousedown `preventDefault`），否则宿主侧栏的焦点/滚动会让导航项在 pointerup 前移到鼠标下，click 落到「插件市场」之类导航项——v0.5.11 实测复现的「点胶囊自动跳」根因就是它。鼠标点击后 `blur()` 按钮；筛选变化时 `captureWsScroll()` 记录 listArea/滚动祖先/scrollTop/Left，`restoreWsScroll()` 在同步和 rAF 各恢复一次。
-- 标签 toggle：面板/行尾/快速查看的标签 click 都调 `ctrl.toggleFilterTag(id)`；选中再点取消，多选 AND 取消其中一个。面板标签用**直接 click 监听**（`wsPanelTagButton` 创建时绑定），不要只靠 `wsPanel` 委托——v0.5.12 面板内点击无效果就是委托在复杂重排下不可靠；行尾 chip 也不能再用 `setFilter({tagIds:[id]})`。
+- 标签 toggle：面板/行尾/快速查看的标签都调 `ctrl.toggleFilterTag(id)`；选中再点取消，多选 AND 取消其中一个。面板标签**不要用 click 或父容器委托**（v0.5.12/13 两次实测面板点击会被宿主点击链/重排吞掉）；用 document 捕获 `pointerdown` 调 `handlePanelTagToggle()`，并 `preventDefault/stopPropagation`；键盘/辅助技术用 document 捕获 `click`（仅 `detail===0`）兜底。行尾/快速查看 chip 也不能再用 `setFilter({tagIds:[id]})`。
+- 诊断：面板点击后 `wsLastPanelClick` 记录 `{tagId,source,before,after,changed,target,panelOpen,panelConnected}`，同时 `console.debug`；`window.__dshQuickAction.workspaceOrganizer().lastPanelClick` 可直接看。若 `lastPanelClick` 为空，说明 pointerdown 没到面板按钮；若 `changed:true` 但列表不变，问题在过滤/渲染而不是事件。
 - 过滤：用 `data-qa-ws-hidden` + `[data-qa-ws-hidden]{display:none!important}` 标记具体节点（section/row/session/overflow），每轮先清后算；不要只靠 `hidden`（宿主 CSS 可能覆盖）。批量开合用 `wsBatchRows()`：只遍历未隐藏且**在 `filteredWorkspaces().ids` 中**的行（树视图祖先行可见但不匹配时不参与），调用原生 `row.click()`（ProjectRow 的 onClick 只切展开态），不要直接改 `aria-expanded` / React 状态。
 - MutationObserver 幂等：`refreshWorkspaceOrganizer()` 每轮只做必要变更；文本用 `setText()`、属性用 `attr()` 先比较再写，批量按钮 SVG 只在 `data-icon` 变化时重建，避免 observer 自激。行点击、标签点击、菜单打开、右键、行操作 hover、滚动、筛选都要正确收/开浮层。
 - 交互入口：`window.__dshQuickAction.workspaceOrganizer()` 查看 meta/filter/result/visible/batch；`window.__dshQuickAction.openTagEditor('<workspaceId>')` 可直接打开编辑器做人工验证。
