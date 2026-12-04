@@ -1219,3 +1219,186 @@ console.log('workspace organizer chrome tests: ok')
   assert.match(clientSource, /row\.append\(holder\)/, 'Holder 追加到行尾')
 }
 console.log('workspace tag holder placement tests: ok')
+
+// 42. 按标签查看：计划、折叠、状态清理、恢复宿主顺序（路线 A 纯逻辑）
+{
+  const T = mod.tagViewUntagged
+  assert.equal(T, '__untagged__')
+
+  const groups = mod.planTagView(
+    [
+      { id: 'a', name: 'A', color: 'blue' },
+      { id: 'b', name: 'B', color: 'green' },
+      { id: 'empty', name: 'Empty', color: 'gray' },
+    ],
+    [
+      { key: 'w1', tagIds: ['a'], visible: true, unread: false },
+      { key: 'w2', tagIds: ['a', 'b'], visible: true, unread: false },
+      { key: 'w3', tagIds: ['b'], visible: false, unread: true },
+      { key: 'w4', tagIds: [], visible: true, unread: true },
+      { key: 'w5', tagIds: ['unknown'], visible: true, unread: false },
+      { key: 'w1', tagIds: ['a'], visible: true, unread: false },
+    ],
+  )
+  assert.deepEqual(groups.map((g) => g.id), ['a', 'b', T], '按标签顺序；空标签组丢弃；未标注置底')
+  assert.deepEqual(groups[0].entries.map((e) => e.key), ['w1', 'w2'], '多标签工作区只进第一个标签组')
+  assert.deepEqual(groups[0].visible, 2)
+  assert.equal(groups[0].unread, 0)
+  assert.deepEqual(groups[1].entries.map((e) => e.key), ['w3'], '第二个标签组只放主标签是它的工作区')
+  assert.equal(groups[1].visible, 0)
+  assert.equal(groups[1].unread, 1, '未读点按工作区内待处理/未读计数')
+  assert.deepEqual(groups[2].entries.map((e) => e.key), ['w4', 'w5'], '无标签与未知标签都归未标注')
+  assert.equal(groups[2].untagged, true)
+  assert.equal(groups[2].name, null)
+  assert.equal(groups[2].visible, 2)
+  assert.equal(groups[2].unread, 1)
+  assert.equal(groups.filter((g) => g.id === 'empty').length, 0, '空标签组不渲染')
+
+  // 同名标签 / 保留 id 的防护
+  const guarded = mod.planTagView(
+    [{ id: T, name: 'Evil', color: 'red' }, { id: 'a', name: 'A' }],
+    [{ key: 'w1', tagIds: [T], visible: true }],
+  )
+  assert.deepEqual(guarded.map((g) => g.id), [T], '保留的未标注 id 不会被真实标签占用')
+
+  // 折叠：不可变、可开可关
+  const c0 = { a: true, [T]: true }
+  const c1 = mod.toggleTagViewCollapse(c0, 'a')
+  assert.deepEqual(c1, { [T]: true })
+  assert.deepEqual(c0, { a: true, [T]: true }, '不修改原对象')
+  const c2 = mod.toggleTagViewCollapse(c1, 'a')
+  assert.deepEqual(c2, { a: true, [T]: true })
+  assert.deepEqual(mod.toggleTagViewCollapse({}, T), { [T]: true })
+
+  // 状态清理：标签列表已知时清理孤儿折叠；启动早期未知时保留
+  const known = mod.normalizeTagViewState({ enabled: true, collapsed: { a: true, b: true, [T]: true, junk: true } }, ['a'])
+  assert.deepEqual(known.collapsed, { a: true, [T]: true }, '已有标签列表时清理孤儿 key')
+  assert.equal(known.enabled, true)
+  assert.equal(known.version, 1)
+  const early = mod.normalizeTagViewState({ enabled: true, collapsed: { b: true } }, [])
+  assert.deepEqual(early.collapsed, { b: true }, '标签列表为空/未就绪时保留折叠')
+  assert.deepEqual(mod.normalizeTagViewState(null, ['a']), { version: 1, enabled: false, collapsed: {} })
+  assert.deepEqual(mod.normalizeTagViewState({ enabled: 'yes', collapsed: { a: 1, b: 0 } }, ['a']).collapsed, { a: true })
+
+  // 关闭视图：按宿主 items 顺序恢复；未分组置底；宿主没有的 section 保持当前顺序
+  assert.deepEqual(
+    mod.tagViewRestoreOrder(['b', 'a', 'ungrouped', 'x'], ['a', 'b', 'c']),
+    ['a', 'b', 'x', 'ungrouped'],
+    '宿主顺序优先，c 不在 DOM 中跳过，x 追加，未分组最后',
+  )
+  assert.deepEqual(mod.tagViewRestoreOrder([], ['a']), [])
+  assert.deepEqual(mod.tagViewRestoreOrder(['x', 'y'], []), ['x', 'y'])
+  assert.deepEqual(mod.tagViewRestoreOrder(['ungrouped'], []), ['ungrouped'])
+  assert.deepEqual(mod.tagViewRestoreOrder(['a', 'a', 'ungrouped'], ['a']), ['a', 'ungrouped'], '重复 key 去重')
+}
+console.log('tag view plan tests: ok')
+
+// 43. 按标签查看：控制器里的主标签顺序与筛选联动（OR 标签 + AND 智能条件）
+{
+  const WS = mod.workspaceStorageKey
+  storage.values = {
+    'dsh-quick-action.tabs.v1': JSON.stringify({ version: 1, enabled: true, ids: [], active: null }),
+    [WS]: JSON.stringify({
+      version: 1,
+      tags: {
+        a: { name: 'A', color: 'blue', at: 1 },
+        b: { name: 'B', color: 'green', at: 2 },
+      },
+      tagOrder: ['a', 'b'],
+      assignment: { w1: ['a'], w2: ['a', 'b'], w3: ['b'], w4: [] },
+      assignAt: { w1: 1, w2: 2, w3: 3, w4: 4 },
+    }),
+  }
+  const list = {
+    phase: 'ready',
+    ids: ['s1', 's2'],
+    byId: {
+      s1: { sessionId: 's1', title: 'One' },
+      s2: { sessionId: 's2', title: 'Two' },
+    },
+  }
+  const workspaces = {
+    phase: 'ready',
+    items: [
+      { workspaceId: 'w1', title: 'One', path: '/x/one', sessionIds: ['s1'] },
+      { workspaceId: 'w2', title: 'Two', path: '/x/two', sessionIds: ['s2'] },
+      { workspaceId: 'w3', title: 'Three', path: '/x/three', sessionIds: [] },
+      { workspaceId: 'w4', title: 'Four', path: '/x/four', sessionIds: [] },
+    ],
+    archivedSessionIds: [],
+  }
+  const status = new Map([['s1', { completionUnread: true }], ['s2', { running: true }]])
+  const ctrl = mod.createController(makeCtx({ list, workspaces, status }).ctx, { storage, lang: () => 'zh' })
+  assert.deepEqual(ctrl.workspaceTags('w2').map((tag) => tag.id), ['a', 'b'], 'assignment 顺序 = 主标签顺序')
+  const entries = workspaces.items.map((ws) => ({
+    key: ws.workspaceId,
+    tagIds: ctrl.workspaceTags(ws.workspaceId).map((tag) => tag.id),
+    visible: !ctrl.filterActive() || ctrl.filteredWorkspaces().ids.indexOf(ws.workspaceId) >= 0,
+    unread: ws.sessionIds.some((id) => ['unread', 'approval', 'answer', 'plan'].indexOf(ctrl.status(id)) >= 0),
+  }))
+  let plan = mod.planTagView(ctrl.tagList(), entries)
+  assert.deepEqual(plan.map((g) => g.id).sort(), ['a', 'b', mod.tagViewUntagged].sort())
+  assert.deepEqual(plan[0].entries.map((e) => e.key), ['w1', 'w2'], '按标签查看沿用主标签分组')
+  assert.equal(plan[0].visible, 2)
+  assert.equal(plan[0].unread, 1, 'w1 完成未读计入组头')
+  assert.deepEqual(plan[1].entries.map((e) => e.key), ['w3'])
+  assert.equal(plan[1].unread, 0)
+  assert.deepEqual(plan[2].entries.map((e) => e.key), ['w4'])
+
+  // 标签 OR：选中 a + b 时 w1/w2/w3 可见、w4 不可见；组头计数变 N/M
+  assert.equal(ctrl.toggleFilterTag('a'), true)
+  assert.equal(ctrl.toggleFilterTag('b'), true)
+  const filtered = workspaces.items.map((ws) => ({
+    key: ws.workspaceId,
+    tagIds: ctrl.workspaceTags(ws.workspaceId).map((tag) => tag.id),
+    visible: ctrl.filteredWorkspaces().ids.indexOf(ws.workspaceId) >= 0,
+    unread: false,
+  }))
+  plan = mod.planTagView(ctrl.tagList(), filtered)
+  assert.equal(plan[0].visible, 2)
+  assert.equal(plan[0].total, 2)
+  assert.equal(plan[1].visible, 1)
+  assert.equal(plan[2].visible, 0, '未标注组在 OR 筛选下没有成员')
+
+  // 智能筛选与标签 AND：只看运行中 + 标签 b。
+  // w2 主标签 a、同时有 b，正在运行；w3 主标签 b 但无会话；w4 未标注不匹配。
+  ctrl.clearFilter()
+  ctrl.toggleFilterTag('b')
+  ctrl.setFilter({ running: true })
+  const filtered2 = workspaces.items.map((ws) => ({
+    key: ws.workspaceId,
+    tagIds: ctrl.workspaceTags(ws.workspaceId).map((tag) => tag.id),
+    visible: ctrl.filteredWorkspaces().ids.indexOf(ws.workspaceId) >= 0,
+    unread: false,
+  }))
+  plan = mod.planTagView(ctrl.tagList(), filtered2)
+  assert.deepEqual(plan.map((g) => g.id), ['a', 'b', mod.tagViewUntagged], '组仍保留，靠 visible=0 隐藏组头')
+  assert.equal(plan[0].visible, 1, 'a 组里 w2 可见')
+  assert.equal(plan[0].total, 2, 'a 组总数仍是 2，计数显示 1/2')
+  assert.equal(plan[1].visible, 0, 'b 组没有可见成员 → 组头隐藏')
+  assert.equal(plan[2].visible, 0, '未标注组没有可见成员 → 组头隐藏')
+}
+console.log('tag view controller tests: ok')
+
+// 44. 按标签查看：入口只在筛选面板、不在标题行；DOM 标记与清理路径存在
+{
+  assert.match(clientSource, /data-qa-ws-view/, '筛选面板有视图切换按钮')
+  assert.match(clientSource, /setText\(wsPanelViewTag, w\.wsViewTags\)/, '面板显示「按标签查看」')
+  assert.match(clientSource, /setTagViewEnabled\(view === 'tag'\)/, '点击切换视图')
+  assert.match(clientSource, /function applyTagView\(info\)/, '刷新时应用标签视图')
+  assert.match(clientSource, /applyTagView\(info\);/, 'refreshWorkspaceOrganizer 调用 applyTagView')
+  assert.match(clientSource, /function clearTagView\(info\)/, '关闭/暂停时清理组头')
+  assert.match(clientSource, /clearTagView\(null\)/, '搜索/禁用时清理')
+  assert.match(clientSource, /data-qa-tv-hidden/, '折叠用独立标记，避免覆盖筛选的 hidden')
+  assert.match(clientSource, /\[data-qa-tv-hidden\]\{display:none!important\}/, '折叠标记有强制隐藏样式')
+  assert.match(clientSource, /className = 'qa-tv-head'/, '组头 class')
+  assert.match(clientSource, /className = 'qa-ws-view-btn'/, '面板视图按钮 class')
+  assert.doesNotMatch(clientSource, /ensureTagViewButton|qa-tagview-btn/, '标题行不再有标签视图按钮')
+  const zh = mod.WORDS.zh
+  const en = mod.WORDS.en
+  assert.equal(typeof zh.wsViewTags, 'string')
+  assert.equal(typeof en.wsViewTags, 'string')
+  assert.match(zh.wsViewTreeHint, /工作区树/)
+  assert.equal(mod.tagViewStorageKey, 'dsh-quick-action.tagview.v1')
+}
+console.log('tag view chrome tests: ok')

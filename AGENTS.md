@@ -140,7 +140,7 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 测试：`fuzzyMatch` / `filterSwitcher` / `switcherRows` 在 `tests/controller.test.mjs` 第 20–21 组；`markAllRead` 的「只清完成未读、不碰审批/回答/运行中」在第 2b 组。
 
 
-## 10. 工作区标签 / 筛选（v0.5.15）
+## 10. 工作区标签 / 筛选（v0.5.15） / 按标签查看（v0.6.0）
 
 - 设计原型：`docs/prototype/workspace-organizer/`（README 有 B 方案对比、交互规格与 7 张截图）；本功能按 B 标签方案实现，不新增用户自定义分组。
 - 数据：`localStorage['dsh-quick-action.workspaces.v1']`，结构 `{version:1, updatedAt, tags{id:{name,color,at}}, tagOrder[], assignment{wid:[tagId]}, assignAt{wid:ms}, removed{wid:ms}, tagRemoved{tagId:ms}}`。只存 workspaceId / tagId，不存 path/title；每工作区最多 3 个标签（`WS_TAG_LIMIT`），颜色支持 `blue/violet/green/amber/gray` 语义色或 `#RRGGBB`（三位 hex 自动展开）。首次运行播种客户/插件/研究/实验/系统；显式空 `tags` 不重新播种。
@@ -148,6 +148,15 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 - 管理：编辑器支持重命名、删除（确认条 + usage 数 + 清理 assignment）和改色；删除默认种子标签同样允许。`tagUsageCount(meta,id)` 统计工作区数。颜色用原生 `<input type=color>` + hex 输入 + 5 个语义预设；自定义色通过 `paintTag()` 写元素内联 `--qa-ws-tag`，不要只依赖 `data-color`。
 - 原生菜单：工作区行由 `@deepseek-ai/dsh-client-ui-workspace` 渲染，菜单由 `@deepseek-ai/dsh-client-ui-context-menu` 的 `ctx.contextMenus` 服务承载；没有 workspace 行级 slot。插件在 `ctx.inject(['contextMenus'])` 里 `register({id:'quick-action.workspace-tags', target:'workspace', order:250})`，顺序落在「在 Finder 中显示」(200) 与「删除工作区」(300) 之间；图标通过 `ctx.slots.inject('contextMenu.icon')` 注册。**不要改成 DOM 增补菜单**；服务不可用时由快速查看 / 行尾 `+N` 提供编辑入口。
 - DOM：**不要独立工具条**（v0.5.13 删除 `.qa-ws-bar` 行）。筛选入口是 header 内的绝对定位漏斗按钮 `[data-qa-ws-filter-entry]`，位置在 searchSlot 左侧（与铃铛同一行，按 search/header 的 rect 计算）；行尾胶囊 `.qa-ws-tags` 由 `placeWsTagHolder()` 固定为工作区行的**最后一个子元素**（排在原生 `rowActions` 的「⋯ / +」之后，行最右侧），有标签的行由 CSS `:has(> .qa-ws-tags)` 让 `rowActions` 常驻占位、未悬停时 `visibility:hidden`，悬停只切换可见性，**不要再插到 `projectText` 与 `rowActions` 之间**——否则悬停出现按钮时标签会被往左推。筛选面板 / 快速查看 / 编辑器均挂 `document.body`，不用 `.qa-host` 的 `--qa-*` 变量，直接用 `--dsw-alias-*` + `color-mix`。计数与批量开合在筛选面板 footer，不回到行内。
+- **按标签查看（v0.6.0，路线 A）**：视图切换在**筛选面板顶部**的「视图」分段控件（`[data-qa-ws-view]`），不在标题行加图标。复用原生工作区行，只把 `groupSection` 在 `[role=tree]` 内重排、插入 `.qa-tv-head` 组头；**不要自绘行**。开关/折叠存 `localStorage['dsh-quick-action.tagview.v1']`（`{version:1, enabled, collapsed}`），不写进标签数据。
+  - 归组：按 `assignment[0]`（首个标签）单归属（用户已接受）；`未标注` 组置底并包含宿主的 `ungrouped` section；空标签组不渲染；筛选后 `visible=0` 的组头隐藏（`hidden`），计数显示 `命中/总数`。
+  - 组头：`.qa-tv-head` = 折叠箭头 + `.qa-ws-dot` 语义色点 + 名称 + 未读点 + 计数；`aria-expanded` 表示折叠；点击只改 `collapsed` 并落盘。组顺序 `tagOrder`（新标签追加），**组内顺序跟 `ctx.workspaces.list.items`**（拖拽后的权威顺序），不要用当前 DOM 顺序——视图开启时 DOM 已被重排。
+  - 折叠用 `data-qa-tv-hidden` + `[data-qa-tv-hidden]{display:none!important}`；**绝不能用 `hidden`**（`applyWsFiltering` 每轮会把 `hidden` 重置为 false）。批量开合跳过 `[data-qa-tv-hidden]` 里的行。
+  - 兼容：只在「按工作区」生效（所有 section 都是 tree 直接子节点）；`treeMode`/单列表/搜索时 `clearTagView` 移除组头并保留开关，回来自动恢复；面板里 tag 按钮禁用 + `wsViewTreeHint`。原生拖拽期间 `wsTagViewDragging` 暂停重排，document `dragend`/`drop` 后恢复。
+  - 关闭/暂停时按 `ctx.workspaces.list.items` 顺序恢复 section（`ungrouped` 置底，不在 items 里的 section 保持相对顺序）；不要在搜索/树模式强行恢复（React 会重建）。
+  - 行尾 chip：标签视图下隐藏主标签 chip，只留 `+N`（主标签已由组头表达）；`decorateWsRows` 的签名要带标签视图状态，切回时重建。
+  - 调试：`window.__dshQuickAction.workspaceOrganizer().tagView`（enabled/supported/applied/collapsed/groups）、`setTagView(true|false)`。顺手修了筛选面板首个标签按钮不挂载的问题（`wsPanelTagButton` 是 detached 节点，必须判 `btn.parentElement !== wsPanelTagsEl`）。
+  - 测试：`tests/controller.test.mjs` 的 `tag view plan` / `tag view controller` / `tag view chrome` 三组；DOM 行为（重排、折叠、React 重挂、树/搜索暂停、恢复顺序）用本地 mock 侧栏 harness 验证过，harness 不入库。
 - 视图支持：稳定判定在纯函数 `workspaceOrganizerSupport()`，只要求 seat/header/listArea/tree、有 `data-row-key^="workspace:"` 行且非搜索态；**不要再比较 `workspaces.items.length` 与 DOM 组数**。工作区树也启用（mode `workspace-tree`）。单列表没有工作区行、原生搜索接管时收起；筛选状态保留。
 - 树过滤：`applyWsFiltering()` 用 `workspaceFilterVisibility(nodes)` 做祖先感知：节点 `{id,parentId,match}`；父组自身不匹配但有匹配后代时仍可见（作为路径），但只显示父行、隐藏父组自己的 session/overflow 行；不匹配且无匹配后代的整棵子树隐藏。匹配节点自己的会话照常显示。**不要**对整个 groupSection 一刀切隐藏父组。宿主折叠的树子节点不渲染，折叠子树无法被过滤展开；这是 v1 限制，需要展开后再筛。
 - 点击稳定性：header 漏斗按钮拦截 `pointerdown`/`mousedown`（`stopPropagation` + mousedown `preventDefault`），否则宿主侧栏的焦点/滚动会让导航项在 pointerup 前移到鼠标下，click 落到「插件市场」之类导航项——v0.5.11 实测复现的「点胶囊自动跳」根因就是它。鼠标点击后 `blur()` 按钮；筛选变化时 `captureWsScroll()` 记录 listArea/滚动祖先/scrollTop/Left，`restoreWsScroll()` 在同步和 rAF 各恢复一次。
