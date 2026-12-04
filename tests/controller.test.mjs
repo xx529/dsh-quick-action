@@ -721,3 +721,223 @@ console.log('archive tombstone tests: ok')
   assert.equal(mod.scrollAdjust(null, box, 8), 0, '缺少 rect 时不动')
 }
 console.log('reveal scroll tests: ok')
+
+// 28. 工作区标签：存储解析、默认标签、坏数据自愈、3 个上限
+{
+  const WS = mod.workspaceStorageKey
+  assert.equal(mod.workspaceTagLimit, 3)
+  assert.deepEqual(mod.workspaceTagColors, ['blue', 'violet', 'green', 'amber', 'gray'])
+
+  const seeded = mod.parseWorkspaceMeta(null, 'zh')
+  assert.equal(seeded.version, 1)
+  assert.deepEqual(seeded.tagOrder, ['client', 'plugin', 'research', 'lab', 'system'])
+  assert.equal(seeded.tags.client.name, '客户')
+  assert.equal(seeded.tags.client.color, 'blue')
+  assert.deepEqual(seeded.assignment, {}, '首次运行不预分配标签')
+
+  assert.deepEqual(mod.parseWorkspaceMeta('broken', 'en').tagOrder, ['client', 'plugin', 'research', 'lab', 'system'], '坏 JSON 重新播种')
+  assert.equal(mod.parseWorkspaceMeta('broken', 'en').tags.client.name, 'Clients')
+
+  const raw = JSON.stringify({
+    version: 1,
+    updatedAt: 1764820000000,
+    tags: {
+      client: { name: ' 客户 ', color: 'blue', at: 10 },
+      plugin: { name: '插件', color: 'violet', at: 11 },
+      research: { name: '研究', color: 'green', at: 12 },
+      lab: { name: '实验', color: 'amber', at: 13 },
+      system: { name: '系统', color: 'gray', at: 14 },
+      bad: { name: '', color: 'pink', at: 15 },
+    },
+    tagOrder: ['plugin', 'client', 'unknown'],
+    assignment: {
+      w1: ['client', 'plugin', 'research', 'lab'],
+      w2: ['missing', 'client'],
+      '': ['client'],
+    },
+    assignAt: { w1: 100, w2: 200 },
+  })
+  const parsed = mod.parseWorkspaceMeta(raw, 'zh')
+  assert.equal(parsed.tags.client.name, '客户', '标签名 trim')
+  assert.equal(parsed.tags.bad, undefined, '空标签名丢弃')
+  assert.deepEqual(parsed.tagOrder, ['plugin', 'client', 'research', 'lab', 'system'], '顺序并集 + 未知 id 丢弃')
+  assert.deepEqual(parsed.assignment.w1, ['client', 'plugin', 'research'], '每工作区最多 3 个')
+  assert.deepEqual(parsed.assignment.w2, ['client'], '未知标签 id 丢弃')
+  assert.equal(parsed.assignment[''], undefined, '空 workspaceId 丢弃')
+  assert.equal(parsed.assignAt.w1, 100)
+
+  assert.deepEqual(mod.parseWorkspaceMeta(JSON.stringify({ version: 1, tags: {} }), 'zh').tags, {}, '显式空标签不重新播种')
+  assert.equal(mod.parseWorkspaceMeta(JSON.stringify({ version: 1, tags: { t: { name: 'x'.repeat(25), color: 'blue' } } }), 'zh').tags.t, undefined, '超长标签名丢弃')
+}
+console.log('workspace meta parse tests: ok')
+
+// 29. 工作区筛选：标签 AND、未标注兜底、搜索、未读/运行中
+{
+  const meta = mod.parseWorkspaceMeta(JSON.stringify({
+    version: 1,
+    tags: {
+      client: { name: '客户', color: 'blue', at: 1 },
+      plugin: { name: '插件', color: 'violet', at: 2 },
+      research: { name: '研究', color: 'green', at: 3 },
+    },
+    tagOrder: ['client', 'plugin', 'research'],
+    assignment: { w1: ['client', 'plugin'], w2: ['client'], w3: [] },
+    assignAt: { w1: 10, w2: 11, w3: 12 },
+  }), 'zh')
+  const workspaces = [
+    { workspaceId: 'w1', title: 'Alpha', path: '/x/alpha', sessionIds: ['s1', 's2'] },
+    { workspaceId: 'w2', title: 'Beta', path: '/x/beta', sessionIds: ['s3'] },
+    { workspaceId: 'w3', title: 'Gamma', path: '/x/gamma', sessionIds: ['s4'] },
+  ]
+  const sessions = { byId: {
+    s1: { sessionId: 's1', title: 'build plugin' },
+    s2: { sessionId: 's2', title: 'deploy' },
+    s3: { sessionId: 's3', title: 'research notes' },
+    s4: { sessionId: 's4', title: 'idle chat' },
+    s9: { sessionId: 's9', title: 'stray unread' },
+  } }
+  const status = { s1: 'running', s2: 'unread', s3: 'idle', s4: 'unread', s9: 'unread' }
+  const statusOf = (id) => status[id] || 'idle'
+
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, {}).ids, ['w1', 'w2', 'w3'])
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client'] }).ids, ['w1', 'w2'])
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'plugin'] }).ids, ['w1'], '多标签 AND')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client', 'research'] }).ids, [], 'AND 无交集')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { untagged: true }).ids, ['w3'], '未标注兜底')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { unread: true }).ids, ['w1', 'w3'])
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { running: true }).ids, ['w1'])
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { q: 'plugin' }).ids, ['w1'], '搜索会话标题')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { q: '/x/beta' }).ids, ['w2'], '搜索路径')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { q: '客户' }).ids, ['w1', 'w2'], '搜索标签名')
+  assert.deepEqual(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { q: 'alpha', unread: true }).ids, ['w1'], '条件组合')
+  assert.equal(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client'] }).ungrouped, false, '标签筛选下不显示未分组')
+  assert.equal(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { untagged: true }).ungrouped, true, '未标注桶包含未分组')
+  const active = mod.filterWorkspaces(meta, workspaces, sessions, statusOf, { tagIds: ['client'] })
+  assert.equal(active.active, true)
+  assert.equal(active.total, 3)
+  assert.equal(mod.filterWorkspaces(meta, workspaces, sessions, statusOf, {}).active, false)
+  assert.deepEqual(mod.normalizeWorkspaceFilter({ q: '  ', tagIds: ['a', 'a', ''] }), { q: '', tagIds: ['a'], unread: false, running: false, untagged: false })
+}
+console.log('workspace filter tests: ok')
+
+// 30. controller：三标签上限、AND 筛选状态、已删除工作区清理、落盘
+{
+  const WS = mod.workspaceStorageKey
+  storage.values = {
+    'dsh-quick-action.tabs.v1': JSON.stringify({ version: 1, enabled: true, ids: [], active: null }),
+    [WS]: JSON.stringify({
+      version: 1,
+      tags: {
+        client: { name: '客户', color: 'blue', at: 1 },
+        plugin: { name: '插件', color: 'violet', at: 2 },
+        research: { name: '研究', color: 'green', at: 3 },
+        lab: { name: '实验', color: 'amber', at: 4 },
+      },
+      tagOrder: ['client', 'plugin', 'research', 'lab'],
+      assignment: { w1: [], w2: ['client'], gone: ['client'] },
+      assignAt: { w1: 1, w2: 2, gone: 3 },
+    }),
+  }
+  const list = { phase: 'ready', ids: [], byId: {} }
+  const workspaces = {
+    phase: 'ready',
+    items: [
+      { workspaceId: 'w1', title: 'One', path: '/x/one', sessionIds: ['s1'] },
+      { workspaceId: 'w2', title: 'Two', path: '/x/two', sessionIds: ['s2'] },
+    ],
+    archivedSessionIds: [],
+  }
+  const status = new Map([['s1', { running: true }], ['s2', { completionUnread: true }]])
+  const { ctx } = makeCtx({ list, workspaces, status })
+  const ctrl = mod.createController(ctx, { storage, lang: () => 'zh' })
+
+  assert.equal(ctrl.setWorkspaceTags('w1', ['client', 'plugin', 'research', 'lab']), true)
+  assert.deepEqual(ctrl.workspaceTags('w1').map((tag) => tag.id), ['client', 'plugin', 'research'], '每工作区最多 3 个')
+  assert.equal(ctrl.toggleWorkspaceTag('w1', 'lab'), false, '已满 3 个时拒绝第 4 个')
+  assert.equal(ctrl.toggleWorkspaceTag('w1', 'client'), true, '取消已选标签')
+  assert.deepEqual(ctrl.workspaceTags('w1').map((tag) => tag.id), ['plugin', 'research'])
+  assert.equal(ctrl.toggleWorkspaceTag('w1', 'plugin'), true)
+  assert.deepEqual(ctrl.workspaceTags('w1').map((tag) => tag.id), ['research'])
+
+  assert.equal(ctrl.setFilter({ tagIds: ['client'] }), true)
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'], 'AND 过滤在 controller 中同样生效')
+  assert.equal(ctrl.setFilter({ q: 'two' }), true)
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w2'], '搜索与标签 AND 组合')
+  assert.equal(ctrl.clearFilter(), true)
+  assert.equal(ctrl.filterActive(), false)
+  assert.deepEqual(ctrl.filteredWorkspaces().ids, ['w1', 'w2'])
+
+  // sync 在 workspaces ready 时剔除已删除工作区
+  ctrl.sync()
+  assert.equal(ctrl.workspaceMeta().assignment.gone, undefined, '已删除工作区的标签分配被清理')
+  assert.deepEqual(ctrl.workspaceMeta().assignment.w2, ['client'], '其它工作区不受影响')
+  ctrl.flush()
+  const saved = JSON.parse(storage.getItem(WS))
+  assert.equal(saved.assignment.gone, undefined, '清理结果落盘')
+  assert.equal(saved.tags.client.name, '客户', '标签定义保留')
+
+  const created = ctrl.createTag('新标签', 'amber')
+  assert.equal(created.created, true)
+  assert.equal(ctrl.tagList().some((tag) => tag.name === '新标签'), true)
+  const duplicate = ctrl.createTag(' 新标签 ', 'blue')
+  assert.equal(duplicate.created, false, '同名标签去重（trim 后比较）')
+  assert.equal(duplicate.id, created.id)
+}
+console.log('workspace controller tests: ok')
+
+// 31. 多窗口合并：分配按 assignAt LWW，标签并集
+{
+  const local = mod.parseWorkspaceMeta(JSON.stringify({
+    version: 1,
+    tags: { a: { name: 'A', color: 'blue', at: 1 } },
+    tagOrder: ['a'],
+    assignment: { w1: ['a'] },
+    assignAt: { w1: 10 },
+  }), 'zh')
+  const remote = mod.parseWorkspaceMeta(JSON.stringify({
+    version: 1,
+    tags: { a: { name: 'A2', color: 'violet', at: 20 }, b: { name: 'B', color: 'green', at: 21 } },
+    tagOrder: ['b', 'a'],
+    assignment: { w1: ['b'], w2: ['b'] },
+    assignAt: { w1: 30, w2: 31 },
+  }), 'zh')
+  const merged = mod.mergeWorkspaceMeta(local, remote)
+  assert.equal(merged.tags.a.name, 'A2', '同一个标签按 at 后写优先')
+  assert.equal(merged.tags.b.name, 'B')
+  assert.deepEqual(merged.tagOrder, ['a', 'b'], '顺序并集')
+  assert.deepEqual(merged.assignment.w1, ['b'], '分配按 assignAt LWW')
+  assert.deepEqual(merged.assignment.w2, ['b'], '新增分配并集')
+  assert.deepEqual(mod.mergeWorkspaceMeta(remote, local).assignment.w1, ['b'], '合并结果不因参数顺序而回退')
+
+  const pruned = mod.pruneWorkspaceMeta(merged, ['w1'])
+  assert.equal(pruned.changed, true)
+  assert.deepEqual(pruned.meta.assignment, { w1: ['b'] })
+  assert.ok(pruned.meta.removed.w2 > 0, '删除工作区写入墓碑')
+  assert.equal(mod.mergeWorkspaceMeta(pruned.meta, remote).assignment.w2, undefined, '旧窗口的分配不会复活已删除工作区')
+  assert.equal(mod.pruneWorkspaceMeta(merged, ['w1', 'w2']).changed, false)
+}
+console.log('workspace merge tests: ok')
+
+// 32. 批量开合跟随筛选：只看筛选结果里的工作区；有收起就展开，全展开才收起
+{
+  const meta = mod.parseWorkspaceMeta(JSON.stringify({
+    version: 1,
+    tags: { a: { name: 'A', color: 'blue', at: 1 }, b: { name: 'B', color: 'green', at: 2 } },
+    tagOrder: ['a', 'b'],
+    assignment: { w1: ['a'], w2: ['a'], w3: ['b'] },
+    assignAt: { w1: 1, w2: 2, w3: 3 },
+  }), 'zh')
+  const workspaces = [
+    { workspaceId: 'w1', title: 'One', path: '/x/one', sessionIds: [] },
+    { workspaceId: 'w2', title: 'Two', path: '/x/two', sessionIds: [] },
+    { workspaceId: 'w3', title: 'Three', path: '/x/three', sessionIds: [] },
+  ]
+  const filtered = mod.filterWorkspaces(meta, workspaces, { byId: {} }, () => 'idle', { tagIds: ['a'] })
+  assert.deepEqual(filtered.ids, ['w1', 'w2'], '筛选结果只含标签 a')
+  const visibleRows = filtered.ids.map((id, index) => ({ id, expanded: index === 1 }))
+  assert.equal(mod.batchExpansion(visibleRows), 'expand', '有收起的工作区 → 全部展开')
+  assert.equal(mod.batchExpansion(visibleRows.map((row) => ({ ...row, expanded: true }))), 'collapse', '全展开 → 全部收起')
+  assert.equal(mod.batchExpansion([]), null, '没有可见工作区时禁用')
+  assert.equal(visibleRows.some((row) => row.id === 'w3'), false, '非筛选结果不会被批量操作')
+}
+console.log('workspace batch tests: ok')
