@@ -344,6 +344,53 @@
   .group-count { flex: none; color: var(--caption); font-size: 9.5px; font-variant-numeric: tabular-nums; }
   .group-body { display: flex; flex-direction: column; gap: 1px; padding-left: 8px; }
 
+  /* ── C 视图：按标签查看（B 方案的视图变体） ─────────────────── */
+  .view-seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: #151517; }
+  .view-opt {
+    flex: 1; height: 25px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    border: 0; border-radius: 6px; background: transparent; color: var(--text-3);
+    font-size: 10.5px; cursor: pointer;
+  }
+  .view-opt:hover { color: var(--text-2); }
+  .view-opt[aria-pressed="true"] { background: #303136; color: var(--text); }
+  .view-hint { margin-top: 5px; color: var(--caption); font-size: 9px; line-height: 1.5; }
+  .tv-hint {
+    flex: none; margin: 0 8px 3px; padding: 0 2px;
+    font-size: 9px; line-height: 14px; color: var(--caption);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .tv-hint svg { width: 9px; height: 9px; flex: none; }
+  .tv-hint[hidden] { display: none; }
+  .tag-group { display: flex; flex-direction: column; }
+  .tag-group + .tag-group { margin-top: 6px; }
+  .tagview-head {
+    position: relative;
+    height: 26px;
+    display: flex; align-items: center; gap: 5px;
+    padding: 0 6px;
+    border: 0; border-radius: 6px;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+    text-align: left;
+    width: 100%;
+  }
+  .tagview-head:hover { background: var(--hover-soft); }
+  .tv-caret { width: 10px; height: 10px; flex: none; color: var(--caption); transition: transform .15s ease; }
+  .tagview-head[aria-expanded="false"] .tv-caret { transform: rotate(-90deg); }
+  .tv-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tag, var(--text-3)); flex: none; }
+  .tv-dot.untagged { background: transparent; box-shadow: inset 0 0 0 1px var(--caption); }
+  .tv-name { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; letter-spacing: .015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv-count { flex: none; color: var(--caption); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+  .tag-view-note {
+    margin: 10px 6px 2px; padding: 7px 9px;
+    border-radius: 7px;
+    background: rgba(255,255,255,.035);
+    color: var(--caption); font-size: 9px; line-height: 1.55;
+  }
+  .tag-group-body { display: flex; flex-direction: column; gap: 1px; padding-left: 8px; }
+  .tag-group[data-collapsed="true"] .tag-group-body { display: none; }
+
   .ws-item { display: flex; flex-direction: column; }
   .ws-row {
     position: relative;
@@ -1099,6 +1146,8 @@
     searchOpen: false,
     searchQuery: '',
     collapsedGroups: { research: true },
+    tagView: false,              // B 方案的「按标签查看」视图
+    collapsedTags: {},
     expandedWs: 'dsh-quick-action',
     fullSessions: {},
     activeWs: 'dsh-quick-action',
@@ -1268,8 +1317,9 @@
     var tags = '';
     if (state.mode === 'tags' && ws.tags.length) {
       var first = ws.tags[0];
-      tags = tagPillHTML(first);
-      if (ws.tags.length > 1) tags += '<span class="ws-extra">+' + (ws.tags.length - 1) + '</span>';
+      var extra = ws.tags.length > 1 ? '<span class="ws-extra">+' + (ws.tags.length - 1) + '</span>' : '';
+      // 按标签查看时组头已经给出首个标签，行尾只保留「+N」表示还有别的标签。
+      tags = state.tagView ? extra : tagPillHTML(first) + extra;
     }
     var right = state.mode === 'groups'
       ? '<span class="ws-count">' + ws.sessions.length + '</span>'
@@ -1317,11 +1367,54 @@
       '<button type="button" class="empty-btn" data-action="clear-filters">清除筛选</button>' +
     '</div>';
   }
+  var TV_UNTAGGED = '__untagged__';
+  function primaryTag(ws) { return ws.tags.length ? ws.tags[0] : TV_UNTAGGED; }
+  function tagViewTotal(tagId) {
+    return WORKSPACES.filter(function (w) { return primaryTag(w) === tagId; }).length;
+  }
+  function tagViewGroupHTML(tagId, visible) {
+    var collapsed = !!state.collapsedTags[tagId];
+    var untagged = tagId === TV_UNTAGGED;
+    var tag = untagged ? null : TAGS[tagId];
+    if (!untagged && !tag) return '';
+    var total = tagViewTotal(tagId);
+    var count = filtersActive() ? visible.length + '/' + total : String(total);
+    var unread = visible.filter(hasUnread).length;
+    var label = untagged ? '未标注' : tag.name;
+    return '<div class="tag-group" data-tv-tag="' + tagId + '" data-collapsed="' + collapsed + '">' +
+      '<button type="button" class="tagview-head" data-action="toggle-tag-group" data-tag="' + tagId + '" aria-expanded="' + (collapsed ? 'false' : 'true') + '" title="' + (untagged ? '没有标签的工作区' : '首个标签是「' + esc(tag.name) + '」的工作区') + '">' +
+        '<span class="tv-caret">' + I.chevronDown + '</span>' +
+        (untagged ? '<i class="tv-dot untagged"></i>' : '<i class="tv-dot" style="--tag:' + tag.color + '"></i>') +
+        '<span class="tv-name">' + esc(label) + '</span>' +
+        (unread ? '<i class="group-unread" title="' + unread + ' 个工作区有未读/待处理"></i>' : '') +
+        '<span class="tv-count">' + count + '</span>' +
+      '</button>' +
+      '<div class="tag-group-body">' + visible.map(rowHTML).join('') + '</div>' +
+    '</div>';
+  }
+  function renderTagView() {
+    var visible = visibleWorkspaces();
+    if (!visible.length) { listEl.innerHTML = emptyHTML(); return; }
+    var byTag = {};
+    visible.forEach(function (ws) { var k = primaryTag(ws); (byTag[k] = byTag[k] || []).push(ws); });
+    var order = TAG_ORDER.filter(function (id) { return TAGS[id] && byTag[id] && byTag[id].length; });
+    Object.keys(byTag).forEach(function (k) {
+      if (k !== TV_UNTAGGED && order.indexOf(k) < 0) order.push(k);
+    });
+    var out = '';
+    if (state.filters.tags.length) out += '<div class="tv-hint">' + I.tag + '按首个标签归组；筛选命中的多标签工作区仍归入首个标签</div>';
+    order.forEach(function (id) { out += tagViewGroupHTML(id, byTag[id]); });
+    if (byTag[TV_UNTAGGED]) out += tagViewGroupHTML(TV_UNTAGGED, byTag[TV_UNTAGGED]);
+    var hidden = WORKSPACES.length - visible.length;
+    if (hidden > 0) out += '<div class="list-note">已隐藏 ' + hidden + ' 个工作区 · <button type="button" data-action="clear-filters">查看全部</button></div>';
+    listEl.innerHTML = out;
+  }
   function renderList() {
     if (state.searchOpen) { renderSearchResults(); return; }
     var visible = visibleWorkspaces();
     if (!visible.length) { listEl.innerHTML = emptyHTML(); return; }
     if (state.mode === 'tags') {
+      if (state.tagView) { renderTagView(); return; }
       var hidden = WORKSPACES.length - visible.length;
       listEl.innerHTML = visible.map(rowHTML).join('') +
         (hidden > 0 ? '<div class="list-note">已隐藏 ' + hidden + ' 个工作区 · <button type="button" data-action="clear-filters">查看全部</button></div>' : '');
@@ -1516,6 +1609,11 @@
     return '<div class="popover" role="dialog" aria-label="筛选工作区">' +
       '<div class="pop-head"><span class="pop-title">筛选工作区</span><button type="button" class="pop-x" data-action="close-popover" aria-label="关闭">' + I.x + '</button></div>' +
       '<div class="pop-search">' + I.search + '<input type="text" id="filter-query" value="' + esc(f.query) + '" placeholder="搜索工作区、路径、标签或会话" autocomplete="off" aria-label="搜索工作区"></div>' +
+      '<div class="pop-section"><div class="pop-label">视图</div><div class="view-seg" role="group" aria-label="视图">' +
+        '<button type="button" class="view-opt" data-action="set-tag-view" data-view="workspace" aria-pressed="' + (!state.tagView) + '">' + I.folder + '按工作区</button>' +
+        '<button type="button" class="view-opt" data-action="set-tag-view" data-view="tag" aria-pressed="' + !!state.tagView + '">' + I.tag + '按标签查看</button>' +
+      '</div>' +
+      '<div class="view-hint">按首个标签归组；多标签工作区只出现一次，行尾 +N 表示还有别的标签。</div></div>' +
       '<div class="pop-section"><div class="pop-label">标签</div><div class="pop-chips">' + tagChipsPopoverHTML() + '</div></div>' +
       '<div class="pop-section"><div class="pop-label">只看</div>' + rows + '</div>' +
       '<div class="pop-foot"><span class="pop-count">' + visibleWorkspaces().length + ' / ' + WORKSPACES.length + ' 个工作区</span>' +
@@ -1650,6 +1748,7 @@
   function syncHeader() {
     var head = document.getElementById('ws-head');
     head.classList.toggle('search-open', state.searchOpen);
+    head.setAttribute('data-mode', state.mode);
     var box = document.getElementById('search-box');
     box.setAttribute('data-open', state.searchOpen ? 'true' : 'false');
     sidebar.setAttribute('data-searching', state.searchOpen ? 'true' : 'false');
@@ -1780,6 +1879,15 @@
           var smart = actionEl.getAttribute('data-smart');
           state.filters[smart] = !state.filters[smart];
           renderAll(); return;
+        case 'set-tag-view':
+          state.tagView = actionEl.getAttribute('data-view') === 'tag';
+          renderAll(); return;
+        case 'toggle-tag-group': {
+          var tvTag = actionEl.getAttribute('data-tag');
+          if (state.collapsedTags[tvTag]) delete state.collapsedTags[tvTag];
+          else state.collapsedTags[tvTag] = true;
+          renderList(); return;
+        }
         case 'toggle-ws': {
           var id = actionEl.getAttribute('data-ws-id');
           if (state.expandedWs === id) state.expandedWs = null; else state.expandedWs = id;
@@ -2034,6 +2142,9 @@
     var q = new URLSearchParams(location.search);
     if (q.get('clean') === '1') document.body.classList.add('clean');
     if (q.get('mode') === 'groups' || q.get('mode') === 'tags') state.mode = q.get('mode');
+    if (q.get('tv') === '1') { state.tagView = true; state.mode = 'tags'; }
+    var ct = q.get('ct');
+    if (ct) ct.split(',').forEach(function (id) { if (id) state.collapsedTags[id] = true; });
     var tags = q.get('tags');
     if (tags) state.filters.tags = tags.split(',').filter(function (t) { return !!TAGS[t]; });
     var group = q.get('group');
