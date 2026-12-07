@@ -57,7 +57,7 @@ node tests/controller.test.mjs
 
 desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
 
-- 本机当前安装 `github:xx529/dsh-quick-action#v0.6.3`（profile 的 `node_modules/dsh-quick-action` 是真实目录，版本 0.6.3）；含工作区标签 B 方案、原生「⋯」菜单「编辑标签」、标签删除/重命名/自定义颜色、树视图过滤、header 筛选入口、跟随筛选的批量开合与筛选面板内的「按标签查看」；
+- 本机当前安装 `github:xx529/dsh-quick-action#v0.6.4`（profile 的 `node_modules/dsh-quick-action` 是真实目录，版本 0.6.4）；含工作区标签 B 方案、原生「⋯」菜单「编辑标签」、标签删除/重命名/自定义颜色、树视图过滤、header 筛选入口、跟随筛选的批量开合与筛选面板内的「按标签查看」；
 - `⇧Tab` 权限循环已用 GitHub tag 重新安装并刷新页面实测通过（工作区内修改 → 完全权限 → 仅可查看 → 工作区内修改，测试后已恢复原模式）；
 - v0.5.7 关闭标签持久化修复已安装：关闭墓碑写入独立键、跨实例合并、关闭立即落盘；并用真实 47 个历史标签模拟验证旧快照不会复活已关闭标签；
 - v0.5.8 补齐活动标签跟随：启动/resize/布局就绪后按 `.qa-tab[data-active=true]` 的位置精确调整 `.qa-list` 的 scrollLeft；实机关闭 1 个标签验证主键 47→46、独立墓碑键同步写入。
@@ -72,6 +72,7 @@ desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
 - v0.6.1 按标签查看补强：插件 dispose/停用时按宿主顺序恢复 section；组头读屏文案补充未读数量；单测补 dispose 恢复断言。
 - v0.6.2 视图文案与组头：筛选面板视图名「按工作区」改为「宿主默认」（语义回到宿主原生列表）；标签组头名称改为与行尾 chip 同款的胶囊（复用 `.qa-ws-tag` 规格，保留箭头/计数/未读点），去掉独立色点。
 - v0.6.3 外部打开恢复标签：关闭某个标签后，从看板「打开会话」、侧栏会话行等外部入口（宿主 `uiWorkspace.openSession`）再次打开该会话时，解除仅用于关闭瞬态的抑制标记，标签恢复并选中目标、标题跟随会话；补 `关闭标签后外部打开` 单测。
+- v0.6.4 工作区标题行 isolation：给 header 增加 `isolation:isolate`，把筛选漏斗/待处理铃铛的 `z-index: 2/3` 收回侧栏局部 stacking context；commander 任务详情的 `.dshc-board{isolation:isolate}` 不再被这两个根级按钮压在下面，按钮与背景一起模糊。宿主菜单/插件 body 浮层不受影响。
 - 包本体在 `~/.dsh/profiles/desktop/node_modules/dsh-quick-action`，行插入由包内 `cordis.patch.yml` 提供；
 - 旧的 vendor 克隆、`node_modules` 软链、profile `cordis.patch.yml` 里的手工 insert 段都已清理。
 
