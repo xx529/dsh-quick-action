@@ -130,3 +130,20 @@
 - `/Users/lzx/Documents/GitHub/dsh-quick-action/CHANGELOG.md`
 - `/Users/lzx/Documents/GitHub/dsh-quick-action/package.json`（0.6.5）
 - 验证截图：`/Users/lzx/Documents/GitHub/dsh-quick-action/docs/verify/search-header-2026-12-11/`
+
+## 8. 发版与安装（0.6.5）
+
+- tag：`v0.6.5`，指向提交 `75f6104`（`fix(sidebar): align search-state filter and attention actions`）
+- Release：https://github.com/xx529/dsh-quick-action/releases/tag/v0.6.5
+- 塔包（本机）：`/Users/lzx/Documents/GitHub/dsh-quick-action/dsh-quick-action-0.6.5.tgz`
+- sha256：`922139194fca01e10de3ce7433583687a2e8c77c171b6628b936f8750573d3c4`
+- 资产回下载校验：`shasum -a 256 -c` OK，且与本地塔包 `cmp` 完全一致；Release 资产 digest 同为上述 sha256
+- 安装 profile：`/Users/lzx/.dsh/profiles/desktop`
+- 安装 spec：`https://github.com/xx529/dsh-quick-action/releases/download/v0.6.5/dsh-quick-action-0.6.5.tgz`
+- 安装结果：`dsh-quick-action 0.6.5`，`application=restart-required`（未重启，用户自行重启）
+- 安装位：`/Users/lzx/.dsh/profiles/desktop/node_modules/dsh-quick-action`（真实目录）
+- 校验 1（版本）：读取安装位 `package.json` → `0.6.5`
+- 校验 2（产物含改动）：安装位 `lib/client.js` SHA-256 = `8ef57d4cd019f28b4e7d9fd7ae975bd5bb5c729590a48975c7734913ca10da28`，与仓库 `lib/client.js`、塔包解包、tag 源码逐字节一致；`grep -c "headerContext\|searchExpandedIn\|qa-in-search\|wsSearchHint"` = 14
+- 依赖边界：profile `package.json` 全量 diff 只有 `dsh-quick-action` spec/version 一行；`pnpm-lock.yaml` diff 只涉及 quick-action；33 个 dependency 目录全部存在
+- 回滚：`plugin_manager install_bundle` 指向 `github:xx529/dsh-quick-action#v0.6.4` 后重启；本机安装前备份在 `/tmp/dsh-quick-action-before-0.6.5-20261211-115623/`（含 v0.6.4 包、profile package.json、pnpm-lock.yaml）
+- 未做：未重启 DSH/Desktop、未动 live 会话数据、未改其它插件版本
