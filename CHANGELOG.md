@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.6 — 2026-12-19
+
+### Fixed
+
+- 适配 DSH 0.3.0-rc.3：`ctx.uiSession.sessionStatus` 自 0.3.0 起是独立的 `uiSession.sessionStatus` Cordis 服务，客户端 `inject` 列表补上 `'uiSession.sessionStatus'`，避免 Cordis 拒绝属性读取，恢复会话标签状态（运行中/待交互/完成未读）与订阅。
+
+### Changed
+
+- `package.json` 增加 `engines.dsh: "<0.4.0"`，使版本门禁明确覆盖 DSH 0.3.0-rc.3（同时保留原 node 约束）。
+
 ## 0.6.5 — 2026-12-11
 
 ### Fixed

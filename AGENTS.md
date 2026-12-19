@@ -54,7 +54,9 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 
 1. **模块注册**：必须走 `window.__ModuleLoader__.load({id: 'dsh-quick-action', factory})`，`id` 严格等于包名；
    `factory` 内 `require('react')`，但组件树全用原生 DOM 手写，React 只作为加载器依赖存在。
-2. **inject 的服务**：`['slots','sessions','uiWorkspace','uiSession','workspaces']`；状态只从
+2. **inject 的服务**：`['slots','sessions','uiWorkspace','uiSession','uiSession.sessionStatus','workspaces']`；DSH 0.3.0 起
+   `ctx.uiSession.sessionStatus` 是独立的 Cordis 子服务，必须把 `'uiSession.sessionStatus'` 写进客户端 `inject`
+   （否则 Cordis 拒绝属性读取，插件也不会随状态表卸载/重载）；状态只从
    `ctx.uiSession.sessionStatus`（`running` / `completionUnread` / `pendingInteraction.kind` =
    `approval` / `question` / `plan-review`）与 `ctx.sessions.list`、`ctx.workspaces.list` 读快照，
    用 `subscribe()` 订阅，不要自己轮询。

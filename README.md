@@ -37,7 +37,7 @@ DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会�
 
 ## 状态来源
 
-- `ctx.uiSession.sessionStatus`：`running` / `pendingInteraction.kind`（`approval` / `question` / `plan-review`）/ `completionUnread`
+- `ctx.uiSession.sessionStatus`（DSH 0.3.0 起同时注入 `'uiSession.sessionStatus'`）：`running` / `pendingInteraction.kind`（`approval` / `question` / `plan-review`）/ `completionUnread`
 - `ctx.sessions.list`：`blank`、`title`、`cwd`、`retainedBy.mainView`
 - `ctx.workspaces.list`：`items[].title`、`archivedSessionIds`
 - `Session.projections.faceOf('permissions')`：当前会话权限预设 `currentValue`（`⇧Tab` 循环读取它，再通过 `Session.command('/permission <preset>')` 写入）
@@ -74,6 +74,7 @@ desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
 - v0.6.3 外部打开恢复标签：关闭某个标签后，从看板「打开会话」、侧栏会话行等外部入口（宿主 `uiWorkspace.openSession`）再次打开该会话时，解除仅用于关闭瞬态的抑制标记，标签恢复并选中目标、标题跟随会话；补 `关闭标签后外部打开` 单测。
 - v0.6.4 工作区标题行 isolation：给 header 增加 `isolation:isolate`，把筛选漏斗/待处理铃铛的 `z-index: 2/3` 收回侧栏局部 stacking context；commander 任务详情的 `.dshc-board{isolation:isolate}` 不再被这两个根级按钮压在下面，按钮与背景一起模糊。宿主菜单/插件 body 浮层不受影响。
 - v0.6.5 搜索态筛选/通知图标对齐：搜索展开时漏斗/铃铛作为 `.search` pill 的 flex 子项排在输入框与 × 之间；query 非空时漏斗常驻；面板内点击不再触发宿主「搜索外点击收起」；收起延迟 230ms 回位。发布塔包 sha256 `922139194fca01e10de3ce7433583687a2e8c77c171b6628b936f8750573d3c4`，安装后需重启生效。
+- v0.6.6 适配 DSH 0.3.0-rc.3：客户端 `inject` 增加 `'uiSession.sessionStatus'`（0.3.0 起该状态表是独立 Cordis 服务，不注入会被拒绝读取）；`engines.dsh` 增加 `"<0.4.0"`，版本门禁覆盖 0.3.0-rc.3。已在 DSH 0.3.0-rc3 隔离 profile 实机验证通过（2026-12-19）：会话标签条、工作区筛选面板、注意力铃铛、保持唤醒正常，无控制台错误。注意：DSH 0.2.2-rc.3 没有独立的 `uiSession.sessionStatus` 服务，需升级到 DSH 0.3.0-rc3 后再安装 v0.6.6。
 - 包本体在 `~/.dsh/profiles/desktop/node_modules/dsh-quick-action`，行插入由包内 `cordis.patch.yml` 提供；
 - 旧的 vendor 克隆、`node_modules` 软链、profile `cordis.patch.yml` 里的手工 insert 段都已清理。
 

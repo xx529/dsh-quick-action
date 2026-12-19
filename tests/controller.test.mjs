@@ -1447,3 +1447,12 @@ console.log('tag view chrome tests: ok')
   assert.equal(JSON.parse(storage.getItem('dsh-quick-action.tabs.v1')).active, 'a', '选中态落盘')
 }
 console.log('external open after close tests: ok')
+
+// 46. DSH 0.3.0-rc.3 兼容：状态表拆成独立 Cordis 子服务，必须在客户端 inject 中声明
+{
+  assert.ok(Array.isArray(mod.inject), '导出 inject 数组')
+  assert.ok(mod.inject.includes('uiSession'), '保留 uiSession 注入')
+  assert.ok(mod.inject.includes('uiSession.sessionStatus'), 'DSH 0.3.0 起需注入 uiSession.sessionStatus')
+  assert.match(clientSource, /inject:\s*\[[^\]]*'uiSession\.sessionStatus'/, '状态表子服务写入 inject 列表')
+}
+console.log('dsh 0.3.0 compatibility tests: ok')
