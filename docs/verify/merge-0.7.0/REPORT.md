@@ -103,3 +103,17 @@ $ npm run verify
 - 带 `[aborted]` 的终端 transcript 如果在紧接着的 Ctrl+Enter 前没有新的成功输出，整张 user 卡片的状态胶囊按末尾标记显示为 `Cancelled`（沿用 0.3.20 的解析，卡片内容仍完整）。
 - 新包 `cordis.patch.yml` 长期保留 `- id: shell-cmd / disabled: true` 覆盖；卸载旧 bundle 后每次装载会有 `entry "shell-cmd" not found` 的 warning（仅噪声，无功能影响）。这是为了在旧包仍安装的升级窗口里防重复注册。
 - 零运行时依赖保持不变；合并进来的 `dsh-shell-cmd` 代码为 MIT，原版权声明保留在根 `LICENSE`。
+
+
+## 7. 发布与安装结果（2026-12-23）
+
+- 代码/文档提交：`e3c61d5` `feat: merge dsh-shell-cmd 0.3.20 into quick-action (v0.7.0)`（已推送 `origin/master`）。
+- Tag：`v0.7.0`（指向 `e3c61d5`，已推送）。
+- GitHub Release：<https://github.com/xx529/dsh-quick-action/releases/tag/v0.7.0>；资产 `dsh-quick-action-0.7.0.tgz`（sha256 `c8f0924f1b1c4373f95ce269b615bd9c9b711dd07fbe3643f99549e304a1c04a`）与 `.tgz.sha256`；tarball 内 11 个 shipped 文件与 tag 内容逐字节一致。
+- **desktop profile 安装前**：`dsh-quick-action@0.6.6` + `dsh-shell-cmd@0.3.20`（两者均已安装并在 bundles 中）。
+- **安装操作**：`plugin_manager install_bundle`，target `github:xx529/dsh-quick-action#v0.7.0` → `application: applied`、`version: 0.7.0`、`warnings: []`。profile `dependencies["dsh-quick-action"]` 变为 `github:xx529/dsh-quick-action#v0.7.0`，`node_modules/dsh-quick-action` 版本 0.7.0。
+- **安装后、下线旧包前**：`plugin_manager list_plugins` 显示 `include:shell-cmd` `enabled:false, fiberPhase:null, patchId:"shell-cmd"`（被 0.7.0 patch 覆写），`include:quick-action` `enabled:true, fiberPhase:"active"`。实时 client slots 中 `conversation.chat.commandview` key `cmd`、`conversation.input.overlay` id `shell-cmd-terminal`、`conversation.composer.dock` id `shell-cmd-hint`、`conversation.user.text.node` key `shell-cmd-card` 均 active（来自新 client）。
+- **下线旧包**：`plugin_manager remove_bundle dsh-shell-cmd` → `changed:true, application: applied, warnings: []`。之后 `~/.dsh/profiles/desktop/package.json` 的 `dependencies` 与 `dsh.profile.bundles` 均无 `dsh-shell-cmd`，`node_modules/dsh-shell-cmd` 已不存在；`Config.listConfigs(name="dsh-shell-cmd")` 返回 `entries: [] / total: 0`；client slots `shell-cmd-terminal` 等仍 active（证明由 0.7.0 单一 client 提供）。
+- **旧仓库归档**：`gh api -X PATCH repos/xx529/dsh-shell-cmd -f archived=true` 成功，随后 `gh api repos/xx529/dsh-shell-cmd` 返回 `archived: true`（默认分支 `main`）。
+- 备份：安装前 profile 的 `package.json` / `cordis.patch.yml` / `pnpm-lock.yaml` 备份在 `/tmp/dsh-qa-merge-20261223/desktop-backup/`（临时审计用，不属于仓库交付）。
+- 说明：desktop profile 的验证以 `install_bundle` 应用结果、行状态（旧行 disabled / 新行 active）、安装版本、实时 slot 注册为准；完整交互回归（含按键/复制/展开/回放等）在隔离 web profile 的同等代码包上由 Playwright 实机完成（见上）。没有在 desktop Electron 窗口内重新逐键点验；这一步在必要时可由用户在重启/刷新后做一次 `/cmd echo ok` 冒烟。

@@ -97,9 +97,12 @@ npm run verify  # check + test（当前 184 个 node:test 用例 + controller �
 
 ## 当前安装状态（本机）
 
-desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
+desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）。当前状态（2026-12-23）：
 
-- 本机当前安装 `dsh-quick-action@0.6.5` Release 塔包（`https://github.com/xx529/dsh-quick-action/releases/download/v0.6.5/dsh-quick-action-0.6.5.tgz`，profile 的 `node_modules/dsh-quick-action` 是真实目录，版本 0.6.5）；含工作区标签 B 方案、原生「⋯」菜单「编辑标签」、标签删除/重命名/自定义颜色、树视图过滤、header 筛选入口、跟随筛选的批量开合与筛选面板内的「按标签查看」、搜索态筛选/通知图标对齐；
+- 本机已安装 `dsh-quick-action@v0.7.0`（profile 依赖 `github:xx529/dsh-quick-action#v0.7.0`，`plugin_manager install_bundle` 返回 `application: applied`；`include:quick-action` 为 enabled=true / active）。含合并自 `dsh-shell-cmd@0.3.20` 的 `/cmd` 与交互终端、模态快捷键门控等，详见上方与 `docs/verify/merge-0.7.0/REPORT.md`。
+- 安装 0.7.0 后、卸载旧包前：`plugin_manager` 显示 `include:shell-cmd` enabled=false / fiberPhase=null（被 0.7.0 patch 的 `shell-cmd disabled: true` 覆写），`include:quick-action` active。随后已卸载旧 `dsh-shell-cmd`（desktop profile 的 `dependencies` 与 `dsh.profile.bundles` 均不再包含它，`node_modules/dsh-shell-cmd` 已移除）；`https://github.com/xx529/dsh-shell-cmd` 仓库已 archived。卸载后 client slot `shell-cmd-terminal` / `shell-cmd-hint` / `shell-cmd-card` 仍 active（由 0.7.0 client 提供），Host `Config.listConfigs(name=dsh-shell-cmd)` 为空。
+- 发布：commit `e3c61d5`，tag `v0.7.0`，GitHub Release `https://github.com/xx529/dsh-quick-action/releases/tag/v0.7.0`，release 资产 `dsh-quick-action-0.7.0.tgz`（sha256 `c8f0924f1b1c4373f95ce269b615bd9c9b711dd07fbe3643f99549e304a1c04a`）。隔离 web profile 实机回归通过；本机 desktop 做了安装状态 / 行状态 / slot 检查，完整交互证据见 `docs/verify/merge-0.7.0/REPORT.md`。
+- 历史：v0.6.5 曾安装 `dsh-quick-action@0.6.5` Release 塔包（`https://github.com/xx529/dsh-quick-action/releases/download/v0.6.5/dsh-quick-action-0.6.5.tgz`）；含工作区标签 B 方案、原生「⋯」菜单「编辑标签」、标签删除/重命名/自定义颜色、树视图过滤、header 筛选入口、跟随筛选的批量开合与筛选面板内的「按标签查看」、搜索态筛选/通知图标对齐；
 - `⇧Tab` 权限循环已用 GitHub tag 重新安装并刷新页面实测通过（工作区内修改 → 完全权限 → 仅可查看 → 工作区内修改，测试后已恢复原模式）；
 - v0.5.7 关闭标签持久化修复已安装：关闭墓碑写入独立键、跨实例合并、关闭立即落盘；并用真实 47 个历史标签模拟验证旧快照不会复活已关闭标签；
 - v0.5.8 补齐活动标签跟随：启动/resize/布局就绪后按 `.qa-tab[data-active=true]` 的位置精确调整 `.qa-list` 的 scrollLeft；实机关闭 1 个标签验证主键 47→46、独立墓碑键同步写入。
@@ -117,6 +120,7 @@ desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）：
 - v0.6.4 工作区标题行 isolation：给 header 增加 `isolation:isolate`，把筛选漏斗/待处理铃铛的 `z-index: 2/3` 收回侧栏局部 stacking context；commander 任务详情的 `.dshc-board{isolation:isolate}` 不再被这两个根级按钮压在下面，按钮与背景一起模糊。宿主菜单/插件 body 浮层不受影响。
 - v0.6.5 搜索态筛选/通知图标对齐：搜索展开时漏斗/铃铛作为 `.search` pill 的 flex 子项排在输入框与 × 之间；query 非空时漏斗常驻；面板内点击不再触发宿主「搜索外点击收起」；收起延迟 230ms 回位。发布塔包 sha256 `922139194fca01e10de3ce7433583687a2e8c77c171b6628b936f8750573d3c4`，安装后需重启生效。
 - v0.6.6 适配 DSH 0.3.0-rc.3：客户端 `inject` 增加 `'uiSession.sessionStatus'`（0.3.0 起该状态表是独立 Cordis 服务，不注入会被拒绝读取）；`engines.dsh` 增加 `"<0.4.0"`，版本门禁覆盖 0.3.0-rc.3。已在 DSH 0.3.0-rc3 隔离 profile 实机验证通过（2026-12-19）：会话标签条、工作区筛选面板、注意力铃铛、保持唤醒正常，无控制台错误。注意：DSH 0.2.2-rc.3 没有独立的 `uiSession.sessionStatus` 服务，需升级到 DSH 0.3.0-rc3 后再安装 v0.6.6。
+- v0.7.0 合并 dsh-shell-cmd 0.3.20：可选 `/cmd` + 交互终端并入 quick-action，单一 client 模块 id / Host apply / main；旧历史标记与 slot key 保持不变；升级挂载/卸载旧包演练与隔离 web profile 实机验证见 `docs/verify/merge-0.7.0/REPORT.md`。
 - 包本体在 `~/.dsh/profiles/desktop/node_modules/dsh-quick-action`，行插入由包内 `cordis.patch.yml` 提供；
 - 旧的 vendor 克隆、`node_modules` 软链、profile `cordis.patch.yml` 里的手工 insert 段都已清理。
 
