@@ -1,14 +1,27 @@
-# dsh-quick-action — quick actions for DeepSeek Harness.
+# dsh-quick-action — quick actions + optional /cmd shell sub-feature.
 #
-# The host half is deliberately inert: all behaviour lives in the browser half
-# (lib/client.js). This row exists so the package is an enabled Loader entry,
-# which is what makes the host-side client-modules scanner publish
-# `exports["./client"]` to the browser as a module.
+# The host row is persisted (its id is stable): it now carries the shell
+# sub-feature settings migrated from dsh-shell-cmd. `/cmd` and the interactive
+# terminal are enabled by default; set `enabled: false` to disable both.
 #
-# The row id is stable: keep it when adding host-side config later.
+# Trust model: `/cmd <command>` and the interactive terminal run human-typed
+# commands with the same `danger-full-access` default as dsh-shell-cmd 0.3.20.
+# Set `useSessionPolicy: true` to apply the current session's sandbox policy
+# instead. `timeoutMs` / `maxOutputChars` / `nameSession` keep their old names
+# and defaults.
 #
-# dsh-session-tabs also inserts a top tab strip. Two strips would overlap, so
-# this patch disables that row; re-enable it in the plugin manager to roll back.
+# Upgrade safety: when dsh-shell-cmd 0.3.20 is still installed beside this
+# package its row is disabled so `/cmd` and its slots are registered only once.
+# After the old bundle is uninstalled this override matches no row and is
+# skipped harmlessly (see the upgrade / rollback notes in README).
+- id: shell-cmd
+  disabled: true
 - insert:
     - id: quick-action
       name: dsh-quick-action
+      config:
+        enabled: true
+        timeoutMs: 120000
+        maxOutputChars: 24000
+        nameSession: true
+        useSessionPolicy: false

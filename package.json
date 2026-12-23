@@ -1,8 +1,8 @@
 {
   "name": "dsh-quick-action",
-  "version": "0.6.6",
+  "version": "0.7.0",
   "private": true,
-  "description": "Quick actions and session tabs for DeepSeek Harness: workspace + title tabs, status badges, keyboard switching, a centered fuzzy session switcher (Cmd+J) with pinned sessions first, and a Shift+Tab permission-mode cycle",
+  "description": "Quick actions and session tabs for DeepSeek Harness: workspace + title tabs, status badges, keyboard switching, a centered fuzzy session switcher (Cmd+J), a Shift+Tab permission-mode cycle, and the merged optional /cmd shell command + interactive terminal.",
   "type": "module",
   "main": "index.mjs",
   "icon": "./icon.svg",
@@ -16,6 +16,9 @@
   "files": [
     "index.mjs",
     "lib/client.js",
+    "lib/shell-host.mjs",
+    "lib/terminal.mjs",
+    "LICENSE",
     "cordis.patch.yml",
     "icon.svg",
     "locale/*.json",
@@ -28,11 +31,21 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-locale"
+      ]
     }
   },
   "engines": {
     "node": "^22.19.0 || >=24",
     "dsh": "<0.4.0"
+  },
+  "scripts": {
+    "check": "node --check index.mjs && node --check lib/client.js && node --check lib/shell-host.mjs && node --check lib/terminal.mjs",
+    "test": "node tests/controller.test.mjs && node --test \"tests/shell-*.test.mjs\"",
+    "verify": "npm run check && npm test"
   }
 }

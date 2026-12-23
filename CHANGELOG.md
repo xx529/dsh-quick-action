@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.0 — 2026-12-23
+
+### Added
+
+- 合并 `dsh-shell-cmd@0.3.20` 的可选 shell 子功能：`/cmd <命令>` 一次性执行并生成终端卡片（退出码 / 超时 / stderr / 展开模态 / 复制）、`/cmd` 裸命令的交互终端（`Enter` 执行、`Ctrl+C` 中断/清空、`Ctrl+Enter` 发送 transcript 并关闭、`Esc` 关闭不发送）、`agent.followup()` 交给模型、开局命令命名会话。整个包仍只有一个 `__ModuleLoader__` id（`dsh-quick-action`）、一个 Host `apply`、一个 `main`（`index.mjs`）。
+- 保留原 `/cmd` 历史兼容标识：commandview `cmd`、composer.dock `shell-cmd-hint`、user.text.node key/id `shell-cmd-card`、overlay `shell-cmd-terminal`、userText rule id `shell-cmd-card`、`[[dsh-shell-cmd:message|card|terminal]]` 标记、`/api/cmd-terminal/rpc` 路由与 `dsc-` CSS 前缀。
+- 配置迁到 `quick-action` 行：`enabled` / `timeoutMs` / `maxOutputChars` / `nameSession` / `useSessionPolicy`；缺省值与 0.3.20 一致（120000ms、24000 字符、命名开启、`danger-full-access`）。`enabled:false` 只停用 shell 命令与终端路由，不影响 quick-action 其它功能与历史卡片显示；`useSessionPolicy:true` 对一次性命令和交互终端都生效。
+- 合并后 client 注入 `locale`，`dsh.client.inject` 合并为 `ui-conversation / ui-commands / locale`；`files`、`scripts`（check/test/verify）、`LICENSE`(MIT) 与包描述 / locale 元数据同步更新；迁移并扩充 shell Host/终端/回归测试。
+
+### Changed
+
+- Host 顶层 `inject` 保持 `[]`：shell 只在 `ctx.inject(['commands','shell','workingDirectory'], ...)` 子作用域安装，`connection` 仍为可选子注入，`agents/sessionTitle/sandboxPolicy` 通过 `ctx.get()` 读取；缺服务时 quick-action 主体仍 active。
+- 新包 `cordis.patch.yml` 用 `- id: shell-cmd / disabled: true` 临时/防重地压住仍安装的旧 `dsh-shell-cmd` 行；卸载旧 bundle 后该 target 仅被警告跳过。升级与回滚流程写进 README（恢复 quick-action 0.6.6 + shell-cmd 0.3.20，重新启用旧行，数据格式不变）。
+- quick-action 的 `MutationObserver` 忽略 shell 终端/卡片 DOM 子树，避免终端输出触发标签条整轮刷新。
+
+### Fixed
+
+- 模态快捷键门控：新增通用 `hasForeignDialog()`，`window` 全局快捷键兜底与宿主 `shortcut.resolve` 两处都在任意可见 `aria-modal` 对话框 / `<dialog open>` 打开时放行，避免在其它插件或终端/展开模态中触发 `⌘I/⌘J/⌘⇧H/⌘⇧B/⌘M/⌘⇧K` 等 quick-action 快捷键。
+- 切换器关闭（Esc / 选中 / 同键）后宿主快捷键服务仍把隐藏的 `aria-modal` 面板当模态，导致后续快捷键全部失效：打开时恢复 `aria-modal=true`、关闭动画后设 `aria-modal=false`，并带 `data-shortcut-modal="quick-action-switcher"` / host `modals` 白名单；现在 Esc 后可再次打开切换器，同一个开关键可切换关闭。
+- 修复超时时同时出现 commandview 兜底 `$ cmd` 卡片与带命令原文的 user 卡片（重复卡片）：当超时结果已由 `agent.followup()` 发出 user 消息时不再渲染无 args 的兜底卡片；只有 followup 失败（正文带 `could not be sent to the model`）才保留兜底。
+
+### Verified
+
+- 隔离 web profile（DSH 0.3.0-rc.4）安装 0.7.0 本地 tarball，经真实页面验证：`/cmd` 一次性执行、退出码 `exit 3`、`timeoutMs=1200` 超时、mock LLM followup、卡片复制、长输出展开模态+复制、终端 Enter/Ctrl+C/Ctrl+Enter/Esc、刷新后历史卡片回放（终端不自动重开）、模态快捷键门控、切换器（开/筛选/选择/Esc 后重开/同键关闭）、工作区筛选、权限循环、多个标签切换均通过且无 console/page error；`enabled=false` 时旧历史卡片仍显示、终端路由 404。`npm run verify` 全绿（184 node:test 用例）。
+- 详细证据与安装状态见 README 与 `docs/verify/merge-0.7.0/REPORT.md`。
+
 ## 0.6.6 — 2026-12-19
 
 ### Fixed

@@ -1456,3 +1456,47 @@ console.log('external open after close tests: ok')
   assert.match(clientSource, /inject:\s*\[[^\]]*'uiSession\.sessionStatus'/, '状态表子服务写入 inject 列表')
 }
 console.log('dsh 0.3.0 compatibility tests: ok')
+
+// 47. 模态快捷键门控：hasForeignDialog 识别可见模态，忽略隐藏节点与自己的切换器；
+//     window keydown 与宿主 command resolve 都必须调用它（模态下不抢快捷键）。
+{
+  function dialog(overrides = {}) {
+    return {
+      hidden: false,
+      getAttribute: () => null,
+      getClientRects: () => [{}],
+      closest: () => null,
+      ...overrides,
+    }
+  }
+  const doc = (nodes) => ({ querySelectorAll: () => nodes })
+  assert.equal(mod.hasForeignDialog(doc([])), false, '没有模态时不阻断')
+  assert.equal(mod.hasForeignDialog(null), false, '没有 document 时不抛错')
+  assert.equal(mod.hasForeignDialog(doc([dialog()])), true, '可见的 aria-modal 对话框算外来模态')
+  assert.equal(mod.hasForeignDialog(doc([dialog({ hidden: true })])), false, 'hidden 节点不算')
+  assert.equal(mod.hasForeignDialog(doc([dialog({ getClientRects: () => [] })])), false, '不可见节点（没有布局盒）不算')
+  assert.equal(mod.hasForeignDialog(doc([dialog({ getAttribute: (k) => (k === 'aria-hidden' ? 'true' : null) })])), false, 'aria-hidden 节点不算')
+  assert.equal(
+    mod.hasForeignDialog(doc([dialog({ closest: (sel) => (sel.includes('switcher') ? {} : null) })])),
+    false,
+    'quick-action 自己的切换器由 switcherOpen 单独处理',
+  )
+  assert.equal(
+    mod.hasForeignDialog(doc([dialog({ closest: (sel) => (sel.includes('[hidden]') ? {} : null) })])),
+    false,
+    '处在 hidden/aria-hidden 祖先内的模态不算',
+  )
+  assert.match(clientSource, /if \(hasForeignDialog\(\)\) return;/, 'globalKeydown 在筛选模态后必须检查 hasForeignDialog')
+  assert.match(clientSource, /else if \(hasForeignDialog\(\)\)/, '宿主 command resolve 也必须挡模态下的快捷键')
+  assert.match(clientSource, /function hasForeignDialog\(root\)/, '必须导出通用 hasForeignDialog')
+  assert.match(clientSource, /hasForeignDialog: hasForeignDialog/, '测试/调试导出 hasForeignDialog')
+  assert.ok(mod.inject.includes('locale'), '合并 shell client 后仍需注入 locale')
+  assert.match(clientSource, /switcherPanel\.setAttribute\('aria-modal', 'true'\)/, '打开切换器时恢复 aria-modal 供宿主快捷键服务感知')
+  assert.match(clientSource, /switcherPanel\.setAttribute\('aria-modal', 'false'\)/, '关闭切换器后撤销 aria-modal，避免宿主把我方隐藏面板当成模态')
+  assert.match(clientSource, /parsed\.timedOut &&\s*!\/could not be sent to the model\//, '超时已发送 user 卡片时隐藏 commandview 的重复兜底卡片')
+  assert.match(clientSource, /data-shortcut-modal', 'quick-action-switcher'/, '切换器标记为 quick-action 自己的宿主模态')
+  assert.match(clientSource, /modals: \['quick-action-switcher'\]/, '快捷键只允许在自有切换器模态内派发')
+  assert.match(clientSource, /isShellUiMutation/, 'MutationObserver 忽略 shell 终端/卡片输出')
+  assert.match(clientSource, /\[data-shell-cmd-terminal\], \[data-shell-cmd-expand\], \.dsc-card, \.dsc-user-card/, '忽略的 shell UI 目标选择器')
+}
+console.log('foreign modal gate tests: ok')

@@ -1,6 +1,6 @@
 # dsh-quick-action
 
-DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会话标签条**（复刻并改进 `dsh-session-tabs`）+ 居中**对话快速切换器**（`⌘J`）+ **工作区标签 / 筛选 / 批量开合 / 按标签查看** + `⇧Tab` **权限模式循环**。
+DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会话标签条**（复刻并改进 `dsh-session-tabs`）+ 居中**对话快速切换器**（`⌘J`）+ **工作区标签 / 筛选 / 批量开合 / 按标签查看** + `⇧Tab` **权限模式循环** + 可选 **`/cmd` 终端命令 / 交互终端**（v0.7.0 合并自 `dsh-shell-cmd` 0.3.20）。
 
 - **对话快速切换器**：`⌘J`（Web `⌥⌘J`，可在设置改键）居中打开 640px 面板，分「置顶会话」「运行中」「已打开」「最近使用」四组；在 DSH 会话列表点过置顶（图钉）的会话整组排最前，行内也显示图钉标记，按宿主 `pinnedSessionIds` 的顺序稳定排列（最近置顶的在前），并从后续三组去重；置顶状态变化后，已打开的面板会在下一次刷新时立即重排。运行中（执行中 / 待审批 / 待回复 / 待评审 / 完成未读）排在置顶组之后；已打开与最近使用自动去重；标题与工作区名模糊搜索（连续子串优先、字符子序列兜底），命中字符高亮；`↑` `↓` 选择、`↵` 打开、`esc` / 点遮罩关闭；打开后自动切换会话并加入标签条。已打开组按标签顺序、最近使用按 `updatedAt` 倒序；运行中按 审批 > 评审 > 回复 > 执行中 > 未读 排序，同优先级按 `updatedAt` 倒序。排除 blank / 子智能体 / 归档会话。空闲会话不显示状态点；只有进行中 / 待审批 / 待回复 / 待评审 / 完成未读才显示彩色点（保留占位，标题不跳动）。鼠标滚动列表时不会被后台刷新拉回选中行；只有 `↑` `↓` / 搜索才定位选中项。可访问性：`role=dialog` + `aria-modal`、输入框 `combobox`、列表 `listbox`、关闭后焦点回到打开前元素。
 
@@ -35,6 +35,48 @@ DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会�
 
 安装后本插件会禁用旧的 `dsh-session-tabs`（两者都会插入会话页标签条，同时开启会重叠）。在插件管理器里重新启用旧插件即可回退；本插件的开关在左栏页脚。
 
+## /cmd 终端命令（v0.7.0，合并自 dsh-shell-cmd 0.3.20）
+
+`/cmd <shell 命令>` 在会话工作目录执行命令，把命令 + 退出码 + stdout/stderr 作为 user 消息发给模型，并在对话里渲染终端卡片（固定高度滚动区；长输出有「展开全部」大卡片模态；可复制命令与输出；状态胶囊显示 Done / exit N / Timed out / Cancelled / aborted）。单独输入 `/cmd` 打开交互终端模态：`Enter` 执行、`Ctrl+C` 中断运行中命令（空闲时清空输入行）、`Ctrl+Enter` 把整段 transcript 作为 user 消息发送给模型并关闭、`Esc` 关闭且不发送。交互终端按会话隔离，命令同样在 Host 侧经 `ctx.shell` 执行。输出在卡片中的 `[stderr]` 标记沿用 0.3.20。
+
+- **历史兼容标识不变**：`/cmd` 命令名、`conversation.chat.commandview` key `cmd`、`conversation.composer.dock` id `shell-cmd-hint`、`conversation.user.text.node` key/id `shell-cmd-card`、`conversation.input.overlay` id `shell-cmd-terminal`、userText rule id `shell-cmd-card`、消息标记 `[[dsh-shell-cmd:message]]` / `[[dsh-shell-cmd:card]]` / `[[dsh-shell-cmd:terminal]]`、RPC `POST /api/cmd-terminal/rpc` 与 `[[dsh-shell-cmd:...]]` 开关终端标记均保持原值，旧会话的历史卡片可继续回放。整个包只有一个 `__ModuleLoader__` id（`dsh-quick-action`）、一个 Host `apply`、一个 `main`（`index.mjs`）。
+- **行配置**在 `cordis.patch.yml` 的 `quick-action` 行（不是 `shell-cmd` 行）：
+
+  ```yaml
+  - id: quick-action
+    name: dsh-quick-action
+    config:
+      enabled: true          # false = 不注册 /cmd 与终端 RPC；历史卡片仍能显示
+      timeoutMs: 120000      # 单条命令超时（一次性 /cmd 与交互终端）
+      maxOutputChars: 24000  # /cmd 输出与终端 transcript 的保留上限
+      nameSession: true      # 对话开局用 /cmd 命令（或终端首条命令）命名会话
+      useSessionPolicy: false
+  ```
+
+- **信任面**：`/cmd`（一次性命令与交互终端）默认显式使用 `danger-full-access`（人类显式输入的命令等价于在终端执行，可写工作区外、可联网），与 `dsh-shell-cmd 0.3.20` 一致。把 `useSessionPolicy` 设为 `true` 后改走当前会话的 `ctx.sandboxPolicy` 策略（一次性命令与交互终端都生效），让 `/cmd` 与模型 bash 工具保持同一边界。`enabled: false` 时 Host 不注册命令、不挂终端路由（`POST api/cmd-terminal/rpc` 实测返回 404），标签条 / 切换器 / 筛选等其它 quick-action 功能照常工作。
+- **可选服务隔离**：`index.mjs` 仍导出 `inject = []`；shell 子功能在 `ctx.inject(['commands', 'shell', 'workingDirectory'], ...)` 就绪后才安装，交互终端的 `connection` 再经 `ctx.inject(['connection'])` 可选注入。缺任一可选服务时 quick-action 其余部分仍保持 active。
+- **快捷键与模态**：新增通用 `hasForeignDialog()`：只要页面上有可见的 `aria-modal="true"` 对话框或 `<dialog open>`，`window` keydown 兜底与宿主注册的 `shortcut.resolve` 都放行，不触发 `⌘I/⌘J/⌘⇧H/⌘⇧B/⌘M/⌘⇧K` 等 quick-action 全局快捷键（避免在别人模态里抢键）。打开 `/cmd` 展开卡片、交互终端或宿主弹窗时均受此门控；quick-action 自己的切换器是唯一例外（打开时只响应 Esc 与同一个开关键）。`MutationObserver` 忽略 `.dsc-card` / `.dsc-user-card` / `[data-shell-cmd-terminal]` / `[data-shell-cmd-expand]` 内的变化，终端高频输出不会触发标签条整轮 `refresh()`。
+
+### 升级（从 0.6.6 + dsh-shell-cmd 0.3.20）
+
+1. 安装 `dsh-quick-action@0.7.0`。包内 `cordis.patch.yml` 带 `- id: shell-cmd / disabled: true` 覆盖：即使旧 `dsh-shell-cmd` bundle 仍在 profile 中，旧 Host 行也被停用，`/cmd` 与各 slot 只由新包注册一次，不会重复。浏览器模块扫描只发布 enabled 行的 client，因此旧的 `dsh-shell-cmd` client 不会加载。
+2. 刷新 / 重启 DSH，验证 `/cmd echo ok`、裸 `/cmd` 终端与标签条正常、无重复命令 / 无控制台错误。
+3. 确认后卸载旧 bundle（`plugin_manager remove_bundle dsh-shell-cmd` 或等效的 `dsh plugin remove`），并确认 profile 的 `dsh.profile.bundles` 与 `dependencies` 已移除 `dsh-shell-cmd`。旧行不存在后 patch 中对 `shell-cmd` 的覆写会被 Loader 以 warning 跳过（无功能影响）；保留它可防止误重装旧包造成重复注册。
+4. 旧 `dsh-shell-cmd` 仓库在发布验证通过后归档（archived）；其 npm 包没有发布，仅通过 GitHub tag / release 安装。
+
+### 回滚（恢复 quick-action 0.6.6 + shell-cmd 0.3.20）
+
+1. 移除或禁用 `dsh-quick-action@0.7.0`，改回 `v0.6.6`（`github:xx529/dsh-quick-action#v0.6.6` 或 release tarball）；确保 profile 中不再有 `disabled: true` 的 `shell-cmd` 覆写（若自己加过就删掉；包自带的覆写在移除 0.7.0 后自然消失）。
+2. 重新安装 / 重新启用 `dsh-shell-cmd@0.3.20`（`github:xx529/dsh-shell-cmd#v0.3.20` 或 release tarball），确认其 `include:shell-cmd` 行 enabled / active，且 `dsh.profile.bundles` 含 `dsh-shell-cmd`。若旧包仍在 `node_modules` 只是不在 bundles 列表，把它加回 `dsh.profile.bundles` 即可「重新启用 include:shell-cmd 行」。
+3. 重启 / 刷新。数据格式**没有迁移**：localStorage 键仍为 `dsh-quick-action.*`，会话内 `/cmd` 消息标记与 UserText rule id 未变，历史会话仍可回放；回滚不需要改任何 session 数据。
+4. 若只暂时关闭 shell 子功能而不回滚整个包：把 `quick-action` 行 `config.enabled` 设为 `false`（不注册 `/cmd` / 终端；历史卡片仍显示）。`/cmd` 输出与交互终端均会写入会话日志（user 消息），彻底移除前请知晓这些记录会留在历史中；回滚后旧包仍按原格式解析。
+
+### 合并后已知限制（沿用 0.3.20）
+
+- 一次性 `/cmd <命令>` 的取消只由调用方的 `AbortSignal` 触发（Host 单测覆盖）；当前 UI 没有给一次性命令单独的停止按钮；交互终端有 `Ctrl+C` 中断。
+- 交互终端 `cd` 只更新快照里展示的 `cwd` / 发送卡片元数据，不对后续命令实际切换 `workingDirectory`（沿用 0.3.20 行为，本次合并未扩大范围修复）。
+- 交互终端按行执行，不支持全屏交互程序（vim/top/需要 TTY 的程序）。
+
 ## 状态来源
 
 - `ctx.uiSession.sessionStatus`（DSH 0.3.0 起同时注入 `'uiSession.sessionStatus'`）：`running` / `pendingInteraction.kind`（`approval` / `question` / `plan-review`）/ `completionUnread`
@@ -45,9 +87,9 @@ DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会�
 ## 开发
 
 ```sh
-# 语法检查 + controller 单元测试（不需要安装依赖）
-node --check lib/client.js
-node tests/controller.test.mjs
+npm run check   # node --check index.mjs lib/client.js lib/shell-host.mjs lib/terminal.mjs
+npm test        # controller（纯逻辑）+ node:test 的 shell Host / 终端 / 回归测试
+npm run verify  # check + test（当前 184 个 node:test 用例 + controller 断言全绿）
 ```
 
 原型：Figma 文件 `action` 的页面「Session Tabs 交互原型」；切换器原型在本地 Figma 文档 `Untitled` 的页面「Quick Switcher · 对话切换器」（画板与规格见 `docs/figma/README.md`），截图在 `docs/prototype/`。

@@ -13,19 +13,23 @@ v0.3.0 新增的居中**对话快速切换器**（⌘J）：置顶会话 / 运�
 （仅可查看 / 工作区内修改 / 完全权限）；v0.5.10 新增**工作区标签 / 筛选 / 批量开合**
 （原生工作区「⋯」菜单「编辑标签」、顶部标签胶囊、筛选面板、行尾胶囊、悬停快速查看）。
 v0.5.9 起置顶会话组排最前，并带行内图钉标记。
-定位是"快捷操作"合集，后续继续加功能；新增功能沿用同一 host/client 两半身结构。
+定位是"快捷操作"合集，后续继续加功能；新增功能沿用同一 host/client 两半身结构。v0.7.0 起并入原 `dsh-shell-cmd` 0.3.20 的可选 `/cmd` shell 命令与交互终端（`/cmd <命令>`、裸 `/cmd`、终端卡片、模型 followup），全包仍只有一个模块 id / 一个 Host apply / 一个 main。
 
 ## 2. 目录与职责
 
 | 路径 | 职责 |
 |---|---|
 | `package.json` | 包声明。`exports["./client"]` 必须指向 `lib/client.js`，否则浏览器半身不会被发布；`dsh.bundle.patch` 指向 `cordis.patch.yml`。 |
-| `cordis.patch.yml` | Bundle patch：`insert` 一行 Loader 条目 `id: quick-action`，使包成为 enabled Loader 条目（这是 client-modules scanner 发布浏览器模块的前提）；同时禁用 `dsh-session-tabs`（两条标签条会重叠）。行 id 保持稳定。 |
-| `index.mjs` | Host 半身，**刻意 inert**：只有 `name`/`inject`/`apply`，`apply` 仅打日志。全部行为在浏览器半身。 |
-| `lib/client.js` | 浏览器半身，真正实现（~2200 行）：`window.__ModuleLoader__.load({id, factory})` → `WORDS` 双语、`CSS` 字符串、`parse/serialize`、`fuzzyMatch/filterSwitcher`（纯匹配）、`createController`（纯逻辑，可单测）、`install`（DOM 挂载：标签条 + ⌘J 切换器）、`apply`。 |
+| `cordis.patch.yml` | Bundle patch：`insert` 一行 Loader 条目 `id: quick-action`（带 shell 子功能默认 `config`：enabled/timeoutMs/maxOutputChars/nameSession/useSessionPolicy）；并用 `- id: shell-cmd / disabled: true` 覆盖旧 dsh-shell-cmd 行防重复注册（旧包卸载后该 target 会被 warning 跳过）。行 id 保持稳定。 |
+| `index.mjs` | 唯一 Host 入口：`name='quick-action'`、`inject=[]`、`apply`。先打日志；`enabled=false` 直接返回；否则 `ctx.inject(['commands','shell','workingDirectory'], scope => installShellCommand(scope, config))`——可选服务缺失不影响 quick-action 主体。 |
+| `lib/client.js` | 唯一浏览器半身（~7000 行）：`window.__ModuleLoader__.load({id:'dsh-quick-action', factory})` → `WORDS`、`CSS`、`parse/serialize`、`fuzzyMatch/filterSwitcher`、`createController`、`install`（标签条/切换器/工作区组织器）、`apply(ctx, config)`。顶部 `shellFeature = (function(){...})()` 是原 dsh-shell-cmd client 的隔离作用域（保留 `dsc-` CSS 前缀、旧 slot key/id、userText rule id、`[[dsh-shell-cmd:...]]` 标记），`apply` 末尾调用 `shellFeature.apply(ctx, config)`。 |
+| `lib/shell-host.mjs` | 原 dsh-shell-cmd Host（纯函数 + `executeShellCommand` + `installShellCommand(ctx, config)` 与 `normalizeShellConfig`）；不要导出自己的 `apply`/`inject` 或 `name` 插件入口。`inject` 列表已删除，连接路由仍走 `ctx.inject(['connection'], ...)`。 |
+| `lib/terminal.mjs` | 交互终端 Host 注册表 + `/api/cmd-terminal/rpc` 精确路由；`createTerminalRegistry` 现在额外读取 deps 里透传的 timeoutMs/maxOutputChars/nameSession/useSessionPolicy。 |
 | `locale/{zh,en}.json` | 插件管理器里显示的标题/描述。 |
 | `icon.svg` | 插件图标。 |
-| `tests/controller.test.mjs` | 无依赖单测（node:assert + 假 window 与假 ctx），覆盖存储解析、状态映射、影子标签晋升、脏数据自愈、循环切换、关闭导航。 |
+| `tests/controller.test.mjs` | 无依赖单测（node:assert + 假 window 与假 ctx），覆盖存储解析、状态映射、影子标签晋升、脏数据自愈、循环切换、关闭导航、hasForeignDialog 门控等。 |
+| `tests/shell-command.test.mjs` / `tests/shell-terminal.test.mjs` / `tests/shell-regression.test.mjs` | 从 dsh-shell-cmd 0.3.20 迁入的 Host 命令/终端/独立回归测试；断言已改为合并后的单入口（Host `inject=[]`、`installShellCommand`、client id `dsh-quick-action` 等）。 |
+| `LICENSE` | MIT；合并进来的 dsh-shell-cmd 代码保留其版权声明（`Copyright (c) 2026 dsh-shell-cmd contributors`）。 |
 | `research/native-ui-notes.md` | 原生能力调研（sessionStatus/sessions.list 语义、空白标签根因、slot 清单、快捷键占用、主题 token），含证据；引用结论时优先信它。 |
 | `docs/prototype/` | Figma 原型截图（14 张，01–08 标签条；09–14 切换器）。 |
 | `docs/verify/` | 实机验证截图（20 张，含标签条迭代与 chrome-tabs 对比）。 |
@@ -34,8 +38,9 @@ v0.5.9 起置顶会话组排最前，并带行内图钉标记。
 ## 3. 开发与验证命令
 
 ```sh
-node --check lib/client.js          # 语法检查（无依赖）
-node tests/controller.test.mjs      # controller 单测，末尾打印 "controller tests: ok"
+npm run check     # node --check index.mjs lib/client.js lib/shell-host.mjs lib/terminal.mjs
+npm test          # node tests/controller.test.mjs && node --test "tests/shell-*.test.mjs"
+npm run verify    # check + test（2026-12-23 全绿：184 node:test + controller 断言）
 ```
 
 安装（当前方式，v0.2.6 起已转为正式 bundle 安装）：
@@ -74,6 +79,20 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
    `--dsw-alias-{bg,border,label,interactive}-*`；**没有 `warning`、没有 `danger`**（旧插件写
    `state-warning-primary` 实际一直走 fallback）。顶栏定位用 `--dsh-frame-leading-clearance` 等框架变量。
 7. **关闭标签 ≠ 停止会话**；关掉最后一个标签会 `startSession()` 开新草稿。
+
+## 4.1 可选 shell 子功能（v0.7.0 合并）
+
+- 单包约束：只能有一个 `window.__ModuleLoader__.load({id:'dsh-quick-action'})`（不能保留 `dsh-shell-cmd` 的第二份注册）、一个 Host `apply`、一个 `main`。client 里 shell 代码在 `shellFeature` IIFE 中；它照旧 `require('react')` 与（可选）`require('react-dom')`，不要新增 require 其它核心包。
+- **兼容键不要改**：`/cmd` 命令名；`conversation.chat.commandview` key `cmd`；`conversation.composer.dock` id `shell-cmd-hint`；`conversation.user.text.node` key/id `shell-cmd-card`；`conversation.input.overlay` id `shell-cmd-terminal`；userText rule id `shell-cmd-card`；`[[dsh-shell-cmd:message]]`、`[[dsh-shell-cmd:card]]`、`[[dsh-shell-cmd:terminal]]`；RPC `POST /api/cmd-terminal/rpc`（client 相对地址 `api/cmd-terminal/rpc`）；CSS 前缀 `dsc-` 也保留。这是旧会话历史回放的基础。
+- **可选服务隔离**：Host 顶层 `inject` 必须保持 `[]`。shell 命令注册在 `ctx.inject(['commands','shell','workingDirectory'], scope => ...)` 内；终端路由在子作用域里再 `ctx.inject(['connection'])`；`agents`/`sessionTitle`/`sandboxPolicy` 通过 `ctx.get()` 可选读取。不要把 shell 服务加回顶层 inject，缺服务时整包会 inactive。
+- **行配置**：`quick-action` 行 `config`：`enabled`（默认 true，false 不注册命令与路由）、`timeoutMs`（120000）、`maxOutputChars`（24000，/cmd 与终端都生效）、`nameSession`（true）、`useSessionPolicy`（false）。Host 没导出 Config（零运行时依赖、不 import schemastery），所以 client 的 `apply(ctx, config)` 拿不到这些值；UI 不按 Host config 动态 gating（历史卡片显示不依赖 enabled）。`normalizeShellConfig()` 是唯一归一化入口；修改默认值需同步 README/AGENTS/CHANGELOG。
+- **权限语义**：`/cmd` 与交互终端默认 `danger-full-access`（人类命令等价终端；绕过 GUI 风险确认，与 0.3.20 一致）。`useSessionPolicy: true` 时 `resolveShellSandboxPolicy` 取 `ctx.sandboxPolicy.resolve({ session })`，一次性命令与终端 `runLine` 都传 `useSessionPolicy`。不要未经用户同意改默认值。
+- **模态快捷键门控**：`hasForeignDialog(root?)` 查询可见 `[role=dialog][aria-modal=true]` / `[aria-modal=true]` / `<dialog open>`，忽略 `hidden`/`aria-hidden`/无布局盒节点与 `[data-dsh-quick-action="switcher"]` 内的自有切换器。`globalKeydown`（在 switcherOpen 分支之后）与宿主 `shortcuts.register` 的 `resolve` 包装两处都调用它，统一放行 `⌘I/⌘J/⌘⇧H/⌘⇧B/⌘M/⌘⇧K` 等全部 quick-action 全局快捷键。测试在 `controller.test.mjs` 第 47 组。
+- **宿主快捷键模态缓存坑（v0.7.0 修）**：`dsh-client-shortcuts` 用 MutationObserver 缓存 `modalSelector = [role=dialog][aria-modal=true], [data-menu-popup], [role=menu]`，但它不观察 `hidden` 属性，且 quick-action 所有命令注册了 `modals: ['quick-action-switcher']`。因此切换器必须在打开时 `aria-modal=true`、关闭动画结束（timer 内）设 `aria-modal=false`，并带 `data-shortcut-modal="quick-action-switcher"`；否则隐藏后的切换器会被宿主一直当模态，所有快捷键被宿主消费掉（Esc 后快捷键全失效）。不要删这三处。不要用 `modals: []`：那样同一开关 ⌘J 在 Web 上关不掉切换器（宿主先于 resolve 拦截）。
+- **MutationObserver 噪声**：quick-action 的 `MutationObserver(document.body, subtree)` 回调里用 `isShellUiMutation(target)` 忽略 `[data-shell-cmd-terminal]`、`[data-shell-cmd-expand]`、`.dsc-card`、`.dsc-user-card` 内的变化，避免终端高频输出触发整轮 refresh。shell 自己的 style 用独立 `style[data-plugin-css="dsh-shell-cmd/card.css"]` 标签，卸载时由 effect 清理。
+- **server config 与 UI 偏好**：服务端行为用 Host 行 config；标签/筛选/阅读折叠等 UI 偏好继续 localStorage。不要从 client localStorage 读 Host 配置。
+- **测试**：改 shell Host 逻辑同步 `tests/shell-*.test.mjs`；回归脚本曾用 vm 加载工厂并验证 slot/decorator/userText 规则。当前 0.7.0 合并测试全部通过（`npm run verify`）。
+- **升级/回滚文档**：README 的「升级」「回滚」两节保留最新流程；新包 patch 对 `shell-cmd` 的 `disabled: true` 是故意长期保留的（防旧包重装重复注册；旧包卸载后仅 warning 跳过）。下线旧包用 `plugin_manager remove_bundle dsh-shell-cmd`；回滚需要重新安装 shell-cmd 0.3.20 + quick-action 0.6.6 并移除 profile 中任何 shell-cmd disable 覆写。数据格式不变。
 
 ## 5. 已知问题（别再踩）
 
@@ -122,7 +141,7 @@ node tests/controller.test.mjs      # controller 单测，末尾打印 "controll
 
 ## 8. 修改后检查清单
 
-1. `node --check lib/client.js` + `node tests/controller.test.mjs` 全绿；新逻辑补 controller 单测。
+1. `npm run verify` 全绿（check + controller + shell command/terminal/regression）；新逻辑补 controller / shell 单测。
 2. 刷新 GUI 实测：标签条渲染、切换/关闭/新建、⌘⇧[ ]、⌘I 聚焦、⌘J 打开切换器并搜索/↑↓/↵/esc；截图存 `docs/verify/`。
 3. 视觉改动必须真机截图验证（先 `agent-desktop skills get desktop` 再操作；它只支持 AXPress 语义点击）。
 4. 确认没有改 profile、没有删除用户数据（关闭/禁用都要可回退）。

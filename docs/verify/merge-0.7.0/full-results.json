@@ -1,0 +1,166 @@
+{
+  "run": "my0766io",
+  "checks": [
+    {
+      "name": "one-shot /cmd executed and rendered as card",
+      "pass": true,
+      "detail": "card=\"Shell command  $ echo merge-smoke-my0766io | Done | merge-smoke-my0766io |  | Copy command and output\""
+    },
+    {
+      "name": "session title named from first /cmd",
+      "pass": true,
+      "detail": "default-workspace\necho merge-smoke-my0766io"
+    },
+    {
+      "name": "followup reached the model and reply rendered",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "card copy command + output",
+      "pass": true,
+      "detail": "\"$ echo merge-smoke-my0766io\\nmerge-smoke-my0766io\\n\""
+    },
+    {
+      "name": "long output card opens expand modal",
+      "pass": true,
+      "detail": "modal shows seq output incl. 30"
+    },
+    {
+      "name": "expand modal gates Meta+Alt+J / Shift+H / Shift+B",
+      "pass": true,
+      "detail": "{\"switcher\":false,\"readmode\":null,\"header\":null}"
+    },
+    {
+      "name": "expand modal copy works",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Esc closes expand modal",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "readmode shortcut works again after modal closes",
+      "pass": true,
+      "detail": "value=off"
+    },
+    {
+      "name": "non-zero exit code card + stderr",
+      "pass": true,
+      "detail": "Shell command  $ sh -c 'echo bad-merge >&2; exit 3' | exit 3 | [stderr] | bad-merge |  |  | Copy command and output"
+    },
+    {
+      "name": "later /cmd does not rename session",
+      "pass": true,
+      "detail": "default-workspace | echo merge-smoke-my0766io"
+    },
+    {
+      "name": "bare /cmd opens modal and focuses terminal input",
+      "pass": true,
+      "detail": "{\"overlay\":true,\"focused\":\"dsc-term-input\",\"title\":\"Interactive terminal\",\"dialog\":\"dialog/true\"}"
+    },
+    {
+      "name": "terminal modal gates global shortcuts",
+      "pass": true,
+      "detail": "{\"switcher\":false,\"wake\":false,\"readmode\":\"on\",\"header\":null}"
+    },
+    {
+      "name": "terminal Enter executes command",
+      "pass": true,
+      "detail": "$ echo term-my0766io | term-my0766io"
+    },
+    {
+      "name": "terminal Ctrl+C interrupts running command",
+      "pass": true,
+      "detail": "$ sleep 12 | [aborted]"
+    },
+    {
+      "name": "terminal idle Ctrl+C clears input",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "terminal Ctrl+Enter sends transcript card, closes modal, followup reply",
+      "pass": true,
+      "detail": "Shell command  $ echo term-my0766io | Cancelled | $ echo term-my0766io | term-my0766io | $ sleep 12 | Copy command and output"
+    },
+    {
+      "name": "after reload: terminal card replayed, modal not auto-opened",
+      "pass": true,
+      "detail": "userCards=1"
+    },
+    {
+      "name": "tab click + one-shot cards replay after reload",
+      "pass": true,
+      "detail": "dscCards=3"
+    },
+    {
+      "name": "terminal Esc closes without sending/reopening and clears /cmd draft",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "foreign modal gates ⌘I/⌘J/⌘⇧H/⌘⇧B/⌘M/⌘⇧K (web alt variants)",
+      "pass": true,
+      "detail": "{\"switcher\":false,\"readmode\":\"on\",\"header\":null,\"wakeWanted\":false,\"ideClicks\":0,\"activeId\":\"qa-test-dialog-input\",\"activeRole\":\"\"}"
+    },
+    {
+      "name": "after dialog closes Meta+Alt+M reaches dsh-remote toggle target",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "after dialog closes readmode shortcut works",
+      "pass": true,
+      "detail": "value=off"
+    },
+    {
+      "name": "after dialog closes header shortcut works",
+      "pass": true,
+      "detail": "value=1"
+    },
+    {
+      "name": "after dialog closes keep-awake shortcut works",
+      "pass": true,
+      "detail": "wanted=true"
+    },
+    {
+      "name": "after dialog closes focus-composer shortcut works",
+      "pass": true,
+      "detail": "{\"role\":\"textbox\",\"editable\":\"true\"}"
+    },
+    {
+      "name": "switcher opens, filters and switches to selected session",
+      "pass": true,
+      "detail": "rows=21 filtered=1"
+    },
+    {
+      "name": "switcher reopens after Esc and closes with the same shortcut",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "workspace filter panel opens and tag toggle updates shared filter",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Shift+Tab permission cycle works and returns to original",
+      "pass": true,
+      "detail": "workspace-write"
+    },
+    {
+      "name": "tab strip click switches active session",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "no console errors or page errors during run",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "ok": true
+}
