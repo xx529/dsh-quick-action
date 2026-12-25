@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — 2026-12-26
+
+### Changed
+
+- DSH 0.3.0-rc.5 compatibility declaration: the running host was read as `0.3.0-rc.5`; `include:quick-action` is active and the client slots `conversation.chat.commandview` (`cmd`), `conversation.composer.dock` (`shell-cmd-hint`) and `conversation.input.overlay` (`shell-cmd-terminal`) all have active occupants.
+- `engines.dsh` explicitly adds the `>=0.3.0-rc.5 <0.4.0` clause: `<0.4.0 || >=0.3.0-rc.5 <0.4.0`. The previous range already accepted `0.3.0-rc.5` under DSH's `includePrerelease: true` gate; the explicit clause also makes default-semver consumers (npm/pnpm peer checks) accept rc.5 and records rc.5 support explicitly. The upper bound stays `<0.4.0`; nothing is widened to 0.4.
+- Metadata only; no runtime behaviour changes.
+
 ## 0.7.0 — 2026-12-23
 
 ### Added

@@ -846,8 +846,8 @@ describe('client.js · 源码锁定（非行为验证）', () => {
     assert.match(CLIENT_SOURCE, /readOnly: busy \|\| sent/u)
   })
 
-  it('R31 package.json：合并版本 0.7.0 且声明 commandUi 客户端依赖与合并文件', () => {
-    assert.equal(PACKAGE_JSON.version, '0.7.0')
+  it('R31 package.json：合并版本 0.7.x（当前 0.7.1）且声明 commandUi 客户端依赖与合并文件', () => {
+    assert.equal(PACKAGE_JSON.version, '0.7.1')
     const inject = PACKAGE_JSON?.dsh?.client?.inject
     assert.equal(Array.isArray(inject), true)
     assert.ok(inject.includes('@deepseek-ai/dsh-client-ui-commands'), '必须声明 @deepseek-ai/dsh-client-ui-commands')

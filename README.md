@@ -120,6 +120,7 @@ desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）。当前状态
 - v0.6.4 工作区标题行 isolation：给 header 增加 `isolation:isolate`，把筛选漏斗/待处理铃铛的 `z-index: 2/3` 收回侧栏局部 stacking context；commander 任务详情的 `.dshc-board{isolation:isolate}` 不再被这两个根级按钮压在下面，按钮与背景一起模糊。宿主菜单/插件 body 浮层不受影响。
 - v0.6.5 搜索态筛选/通知图标对齐：搜索展开时漏斗/铃铛作为 `.search` pill 的 flex 子项排在输入框与 × 之间；query 非空时漏斗常驻；面板内点击不再触发宿主「搜索外点击收起」；收起延迟 230ms 回位。发布塔包 sha256 `922139194fca01e10de3ce7433583687a2e8c77c171b6628b936f8750573d3c4`，安装后需重启生效。
 - v0.6.6 适配 DSH 0.3.0-rc.3：客户端 `inject` 增加 `'uiSession.sessionStatus'`（0.3.0 起该状态表是独立 Cordis 服务，不注入会被拒绝读取）；`engines.dsh` 增加 `"<0.4.0"`，版本门禁覆盖 0.3.0-rc.3。已在 DSH 0.3.0-rc3 隔离 profile 实机验证通过（2026-12-19）：会话标签条、工作区筛选面板、注意力铃铛、保持唤醒正常，无控制台错误。注意：DSH 0.2.2-rc.3 没有独立的 `uiSession.sessionStatus` 服务，需升级到 DSH 0.3.0-rc3 后再安装 v0.6.6。
+- v0.7.1 DSH 0.3.0-rc.5 兼容声明：运行中的 rc.5 宿主实读 `include:quick-action` active，client 槽位 `conversation.chat.commandview`（`cmd`）、`conversation.composer.dock`（`shell-cmd-hint`）、`conversation.input.overlay`（`shell-cmd-terminal`）occupant 均 active；`engines.dsh` 改为 `<0.4.0 || >=0.3.0-rc.5 <0.4.0`（原范围在 includePrerelease 门禁下已覆盖 rc.5，显式补段让默认 semver 也认可 rc.5）。仅元数据，无运行时行为改动。
 - v0.7.0 合并 dsh-shell-cmd 0.3.20：可选 `/cmd` + 交互终端并入 quick-action，单一 client 模块 id / Host apply / main；旧历史标记与 slot key 保持不变；升级挂载/卸载旧包演练与隔离 web profile 实机验证见 `docs/verify/merge-0.7.0/REPORT.md`。
 - 包本体在 `~/.dsh/profiles/desktop/node_modules/dsh-quick-action`，行插入由包内 `cordis.patch.yml` 提供；
 - 旧的 vendor 克隆、`node_modules` 软链、profile `cordis.patch.yml` 里的手工 insert 段都已清理。
@@ -148,4 +149,3 @@ plugin_manager install_bundle github:xx529/dsh-quick-action#vX.Y.Z
 - 左栏页脚的「切回原生视图」开关注册在 `sidebar.footer.action`，在当前侧栏布局里没有渲染出来；暂时用上面的回退方式停用。
 - 「需要你（回答/审批/计划评审）」与「完成未读」的角标已实现并有 controller 单测覆盖，但本次没有真实待审批/待回答会话可实测；等待中的视觉只做了代码层检查。
 - agent-desktop 只能做 AXPress 语义点击，标签内的 × 关闭按钮未能在实机点击验证（快捷键切换、草稿生命周期已实机验证）。
-
