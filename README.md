@@ -35,6 +35,20 @@ DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会�
 
 安装后本插件会禁用旧的 `dsh-session-tabs`（两者都会插入会话页标签条，同时开启会重叠）。在插件管理器里重新启用旧插件即可回退；本插件的开关在左栏页脚。
 
+## 安装与兼容
+
+DSH Web / Desktop profile 可直接安装 GitHub Release 的预构建 tarball（或 git tag）：
+
+```sh
+dsh plugin --profile web add -w "https://github.com/xx529/dsh-quick-action/releases/download/v0.7.1/dsh-quick-action-0.7.1.tgz"
+# 或者
+dsh plugin --profile web add github:xx529/dsh-quick-action#v0.7.1
+```
+
+- 当前版本 0.7.1。`engines.dsh` 为 `<0.4.0 || >=0.3.0-rc.5 <0.4.0`，`engines.node` 为 `^22.19.0 || >=24`；DSH 0.3.0-rc3 隔离验证通过，0.3.0-rc.5 已实读声明并实机冒烟。
+- 本仓库未发布到 npm。旧的 `dsh-shell-cmd` 已归档，其 `/cmd` 与交互终端自 v0.7.0 起并入本插件。
+- 截图由仓库根 `screenshots.json` 声明：`docs/verify/merge-0.7.0/07-switcher.png`、`08-filter-panel.png`、`09-tabs-final.png`、`04-terminal-card.png`（来自 `docs/verify/merge-0.7.0/REPORT.md` 的实机回归）。
+
 ## /cmd 终端命令（v0.7.0，合并自 dsh-shell-cmd 0.3.20）
 
 `/cmd <shell 命令>` 在会话工作目录执行命令，把命令 + 退出码 + stdout/stderr 作为 user 消息发给模型，并在对话里渲染终端卡片（固定高度滚动区；长输出有「展开全部」大卡片模态；可复制命令与输出；状态胶囊显示 Done / exit N / Timed out / Cancelled / aborted）。单独输入 `/cmd` 打开交互终端模态：`Enter` 执行、`Ctrl+C` 中断运行中命令（空闲时清空输入行）、`Ctrl+Enter` 把整段 transcript 作为 user 消息发送给模型并关闭、`Esc` 关闭且不发送。交互终端按会话隔离，命令同样在 Host 侧经 `ctx.shell` 执行。输出在卡片中的 `[stderr]` 标记沿用 0.3.20。
