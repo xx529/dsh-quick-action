@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.2 — 2027-01-01
+
+### Fixed
+
+- **DSH 0.3.0-rc.5 下「收起头部内容」失效（⌘⇧B 后 header 不收起、只剩 36px 暗色渐变）**：
+  - 0.3.0-rc.5 的 slot 渲染器给每个 slot 输出套一层 `display:contents` 锚点 div：header 在
+    `div[data-slot="conversation.header"]` 里，`[data-conversation-region="chat"]` 在兄弟
+    `div[data-slot-factory="conversation.content"]` 里。`conversationHeader()` 改用新的模块级纯函数
+    `conversationHeaderFor(chat)`：`chat.closest('[data-phase]')` → `page.querySelector('header[data-window-drag]')`
+    （再校验 header 仍在 `[data-slot=main]` 内）；不再用 `chat.parentElement`（rc.5 下它返回 null → 只挂
+    `html[data-qa-hide-header]`，`header[data-qa-header-hidden]` 没打上，240ms 动画也没走）。
+  - html 级防闪隐藏规则不再用 `div:has(> header[data-window-drag]):has([data-conversation-region=chat]) > header`
+    （rc.5 下 0 命中）；改为 `html[data-qa-hide-header] [data-slot=main] [data-slot="conversation.header"] header[data-window-drag]`
+    与 `html[data-qa-hide-header] [data-qa-page] header[data-window-drag]` 的后代作用域。
+  - 快捷键（桌面 `⌘⇧B` / Web `⌥⌘⇧B`）、`localStorage['dsh-quick-action.hideheader']` 的 `'1'/'0'` 语义、240ms
+    height/padding/border/opacity 过渡与隐藏态 36px `[data-qa-page]::after` 渐变遮罩都保持不变。
+  - 新增 `tests/controller.test.mjs` 第 48 组：rc.5 锚点 fake DOM 下 `conversationHeaderFor` 能找到 header（旧
+    `chat.parentElement` 写法为 null）；断言新选择器存在、旧 `:has` 直系选择器已移除。
+
+### Verified
+
+- `npm run verify` 全绿：check + controller + shell 184 项（含新增 `header collapse slot-anchor tests` 组）。
+- rc.5 实机 DOM（会话第 63 任，active phase）注入新声明的对照实测：未隐藏时 `header display=grid / h=76 / chat top=120`；
+  加 `data-qa-hide-header` 后新选择器 `matched=1/1`，`header display=none / h=0 / chat top=44`；撤销后恢复
+  `grid / 76 / 120`；旧的 `chat.parentElement.querySelector('header')` 为 null，新的 `chat.closest('[data-phase]')`
+  路径命中 header。
+- 发布/安装状态见 README 与 `docs/diagnosis/2027-01-01-header-fix.md`（安装后需用户手动完全退出重开 DSH 才生效）。
+
 ## 0.7.1 — 2026-12-26
 
 ### Changed

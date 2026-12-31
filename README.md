@@ -40,12 +40,12 @@ DeepSeek Harness 的快捷操作插件。当前功能：会话页顶部的**会�
 DSH Web / Desktop profile 可直接安装 GitHub Release 的预构建 tarball（或 git tag）：
 
 ```sh
-dsh plugin --profile web add -w "https://github.com/xx529/dsh-quick-action/releases/download/v0.7.1/dsh-quick-action-0.7.1.tgz"
+dsh plugin --profile web add -w "https://github.com/xx529/dsh-quick-action/releases/download/v0.7.2/dsh-quick-action-0.7.2.tgz"
 # 或者
-dsh plugin --profile web add github:xx529/dsh-quick-action#v0.7.1
+dsh plugin --profile web add github:xx529/dsh-quick-action#v0.7.2
 ```
 
-- 当前版本 0.7.1。`engines.dsh` 为 `<0.4.0 || >=0.3.0-rc.5 <0.4.0`，`engines.node` 为 `^22.19.0 || >=24`；DSH 0.3.0-rc3 隔离验证通过，0.3.0-rc.5 已实读声明并实机冒烟。
+- 当前版本 0.7.2。`engines.dsh` 为 `<0.4.0 || >=0.3.0-rc.5 <0.4.0`，`engines.node` 为 `^22.19.0 || >=24`；DSH 0.3.0-rc3 隔离验证通过，0.3.0-rc.5 已实读声明并实机冒烟。
 - 本仓库未发布到 npm。旧的 `dsh-shell-cmd` 已归档，其 `/cmd` 与交互终端自 v0.7.0 起并入本插件。
 - 截图由仓库根 `screenshots.json` 声明：`docs/verify/merge-0.7.0/07-switcher.png`、`08-filter-panel.png`、`09-tabs-final.png`、`04-terminal-card.png`（来自 `docs/verify/merge-0.7.0/REPORT.md` 的实机回归）。
 
@@ -135,6 +135,7 @@ desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）。当前状态
 - v0.6.5 搜索态筛选/通知图标对齐：搜索展开时漏斗/铃铛作为 `.search` pill 的 flex 子项排在输入框与 × 之间；query 非空时漏斗常驻；面板内点击不再触发宿主「搜索外点击收起」；收起延迟 230ms 回位。发布塔包 sha256 `922139194fca01e10de3ce7433583687a2e8c77c171b6628b936f8750573d3c4`，安装后需重启生效。
 - v0.6.6 适配 DSH 0.3.0-rc.3：客户端 `inject` 增加 `'uiSession.sessionStatus'`（0.3.0 起该状态表是独立 Cordis 服务，不注入会被拒绝读取）；`engines.dsh` 增加 `"<0.4.0"`，版本门禁覆盖 0.3.0-rc.3。已在 DSH 0.3.0-rc3 隔离 profile 实机验证通过（2026-12-19）：会话标签条、工作区筛选面板、注意力铃铛、保持唤醒正常，无控制台错误。注意：DSH 0.2.2-rc.3 没有独立的 `uiSession.sessionStatus` 服务，需升级到 DSH 0.3.0-rc3 后再安装 v0.6.6。
 - v0.7.1 DSH 0.3.0-rc.5 兼容声明：运行中的 rc.5 宿主实读 `include:quick-action` active，client 槽位 `conversation.chat.commandview`（`cmd`）、`conversation.composer.dock`（`shell-cmd-hint`）、`conversation.input.overlay`（`shell-cmd-terminal`）occupant 均 active；`engines.dsh` 改为 `<0.4.0 || >=0.3.0-rc.5 <0.4.0`（原范围在 includePrerelease 门禁下已覆盖 rc.5，显式补段让默认 semver 也认可 rc.5）。仅元数据，无运行时行为改动。
+- v0.7.2 修复 DSH 0.3.0-rc.5「收起头部内容」失效：宿主 slot 锚点（`display:contents`）下 `conversationHeader()` 与 html 级隐藏选择器不再依赖 chat 父级/直系 `:has(> header)`；⌘⇧B 收起后 header 真正 `display:none`（76px），chat 上移到 44px，暗色 36px 渐变不再盖在未收起的 header 上。详见 `docs/diagnosis/2027-01-01-header-fix.md`。
 - v0.7.0 合并 dsh-shell-cmd 0.3.20：可选 `/cmd` + 交互终端并入 quick-action，单一 client 模块 id / Host apply / main；旧历史标记与 slot key 保持不变；升级挂载/卸载旧包演练与隔离 web profile 实机验证见 `docs/verify/merge-0.7.0/REPORT.md`。
 - 包本体在 `~/.dsh/profiles/desktop/node_modules/dsh-quick-action`，行插入由包内 `cordis.patch.yml` 提供；
 - 旧的 vendor 克隆、`node_modules` 软链、profile `cordis.patch.yml` 里的手工 insert 段都已清理。

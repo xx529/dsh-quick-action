@@ -1500,3 +1500,31 @@ console.log('dsh 0.3.0 compatibility tests: ok')
   assert.match(clientSource, /\[data-shell-cmd-terminal\], \[data-shell-cmd-expand\], \.dsc-card, \.dsc-user-card/, '忽略的 shell UI 目标选择器')
 }
 console.log('foreign modal gate tests: ok')
+
+// 48. 会话头部收起：DSH 0.3.0-rc.5 的 slot 锚点下仍能找到 header，隐藏规则不再依赖旧 :has 直系结构
+{
+  // 模拟 rc.5 的 DOM：header 在 conversation.header 锚点里，chat 在兄弟 conversation.content 锚点里。
+  const header = { tag: 'header' }
+  const page = { querySelector: (sel) => (sel === 'header[data-window-drag]' ? header : null) }
+  const contentAnchor = { querySelector: () => null } // chat.parentElement；旧写法在这里找不到 header
+  const chat = {
+    parentElement: contentAnchor,
+    closest: (sel) => (sel === '[data-phase]' ? page : null),
+  }
+  assert.equal(contentAnchor.querySelector('header[data-window-drag]'), null, '旧的 chat.parentElement 写法在锚点结构下拿到 null')
+  assert.equal(mod.conversationHeaderFor(chat), header, '从 chat 最近的 [data-phase] 页面根找到 header（穿过 slot 锚点）')
+  assert.equal(mod.conversationHeaderFor(null), null, '没有 chat 返回 null')
+  assert.equal(mod.conversationHeaderFor({ closest: () => null }), null, '没有页面根返回 null')
+  assert.equal(mod.conversationHeaderFor({ closest: () => ({ querySelector: () => null }) }), null, '页面根里没有 header 返回 null')
+
+  // 隐藏规则以宿主稳定的 slot 锚点属性和插件标记的页面根为作用域做后代匹配，不再要求 header 是某 div 的直接子元素。
+  assert.ok(mod.CSS.includes('html[data-qa-hide-header] [data-slot=main] [data-slot="conversation.header"] header[data-window-drag]'), 'html 级隐藏命中 conversation.header 锚点内的 header')
+  assert.ok(mod.CSS.includes('html[data-qa-hide-header] [data-qa-page] header[data-window-drag]'), 'html 级隐藏也覆盖插件标了 data-qa-page 的页面根')
+  assert.ok(!mod.CSS.includes('div:has(> header[data-window-drag])'), '不再依赖旧 div:has(> header) 直系结构')
+  assert.doesNotMatch(clientSource, /chat && chat\.parentElement/, 'conversationHeader 不再用 chat.parentElement')
+  assert.match(clientSource, /conversationHeaderFor: conversationHeaderFor/, '测试/调试导出 conversationHeaderFor')
+  assert.match(clientSource, /chat\.closest\('\[data-phase\]'\)/, 'conversationHeaderFor 用 [data-phase] 定位页面根')
+  assert.match(mod.CSS, /html\[data-qa-hide-header\] \[data-qa-page\]::after/, '隐藏态 36px 渐变遮罩仍在（只是不再盖住未收起的 header）')
+  assert.match(mod.CSS, /header\[data-qa-header-hidden\]\{display:none!important\}/, '元素属性隐藏规则保留')
+}
+console.log('header collapse slot-anchor tests: ok')
