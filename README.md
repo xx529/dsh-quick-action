@@ -111,8 +111,10 @@ npm run verify  # check + test（当前 184 个 node:test 用例 + controller �
 
 ## 当前安装状态（本机）
 
-desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）。当前状态（2026-12-23）：
+desktop profile 已改为**正式 bundle 安装**（v0.2.6 起）。当前状态（2027-01-01）：
 
+- 本机已安装 `dsh-quick-action@v0.7.2`（profile 依赖 `github:xx529/dsh-quick-action#v0.7.2`）。`plugin_manager install_bundle` 因 DSH 进程代理连 GitHub 5s 超时失败，按 AGENTS 应急流程改用 DSH 自带 pnpm 去代理直连安装（`dsh-quick-action 0.7.1 → 0.7.2`）；`node_modules/dsh-quick-action/package.json` = 0.7.2，`lib/client.js` sha256 与仓库一致。**尚未重启 DSH：运行中的桌面进程仍加载 0.7.1 的旧 client 模块，需用户完全退出（⌘Q）重开后生效。** 修复 DSH 0.3.0-rc.5 下「收起头部内容」失效，证据见 `docs/diagnosis/2027-01-01-header-fix.md`。
+- 发布：commit `69ffe08`，tag `v0.7.2`，GitHub Release `https://github.com/xx529/dsh-quick-action/releases/tag/v0.7.2`，release 资产 `dsh-quick-action-0.7.2.tgz`（sha256 `2e336760e87ecdbf53c60033449e3591aaf8bf9f1c2132cdb9036ed4f33bff57`）+ `.sha256`。`npm run verify` 184 pass / 0 fail；rc.5 实机 DOM 注入验证：隐藏后 header `display:none / h=0 / chat top 44`（new selector matched 1/1），撤销后恢复 `grid / 76 / 120`。
 - 本机已安装 `dsh-quick-action@v0.7.0`（profile 依赖 `github:xx529/dsh-quick-action#v0.7.0`，`plugin_manager install_bundle` 返回 `application: applied`；`include:quick-action` 为 enabled=true / active）。含合并自 `dsh-shell-cmd@0.3.20` 的 `/cmd` 与交互终端、模态快捷键门控等，详见上方与 `docs/verify/merge-0.7.0/REPORT.md`。
 - 安装 0.7.0 后、卸载旧包前：`plugin_manager` 显示 `include:shell-cmd` enabled=false / fiberPhase=null（被 0.7.0 patch 的 `shell-cmd disabled: true` 覆写），`include:quick-action` active。随后已卸载旧 `dsh-shell-cmd`（desktop profile 的 `dependencies` 与 `dsh.profile.bundles` 均不再包含它，`node_modules/dsh-shell-cmd` 已移除）；`https://github.com/xx529/dsh-shell-cmd` 仓库已 archived。卸载后 client slot `shell-cmd-terminal` / `shell-cmd-hint` / `shell-cmd-card` 仍 active（由 0.7.0 client 提供），Host `Config.listConfigs(name=dsh-shell-cmd)` 为空。
 - 发布：commit `e3c61d5`，tag `v0.7.0`，GitHub Release `https://github.com/xx529/dsh-quick-action/releases/tag/v0.7.0`，release 资产 `dsh-quick-action-0.7.0.tgz`（sha256 `c8f0924f1b1c4373f95ce269b615bd9c9b711dd07fbe3643f99549e304a1c04a`）。隔离 web profile 实机回归通过；本机 desktop 做了安装状态 / 行状态 / slot 检查，完整交互证据见 `docs/verify/merge-0.7.0/REPORT.md`。

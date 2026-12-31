@@ -1,0 +1,40 @@
+{
+ "hideKey": "0",
+ "headerChain": [
+  "header.kiGsTW_header[slot=;factory=;plugin=;display=grid;h=76]",
+  "div[slot=conversation.header;factory=;plugin=@deepseek-ai/dsh-client-ui-conversation;display=contents;h=0]",
+  "div.kiGsTW_root[slot=;factory=;plugin=;display=flex;h=1080]",
+  "div[slot=main.conversation;factory=;plugin=@deepseek-ai/dsh-client-ui-conversation;display=contents;h=0]",
+  "div[slot=main;factory=;plugin=@deepseek-ai/dsh-client-ui-conversation;display=contents;h=0]",
+  "div.PIRFFq_mainPanel[slot=;factory=;plugin=;display=flex;h=1080]",
+  "div.PIRFFq_centerCol[slot=;factory=;plugin=;display=flex;h=1080]",
+  "div.PIRFFq_frame[slot=;factory=;plugin=;display=grid;h=1080]",
+  "div[slot=root;factory=;plugin=@deepseek-ai/dsh-client-ui-layout;display=contents;h=0]",
+  "div#root[slot=;factory=;plugin=;display=block;h=1080]"
+ ],
+ "chatChain": [
+  "div.kiGsTW_body[slot=;factory=;plugin=;display=flex;h=960]",
+  "div[slot=;factory=conversation.content;plugin=@deepseek-ai/dsh-client-ui-conversation;display=contents;h=0]",
+  "div.kiGsTW_root[slot=;factory=;plugin=;display=flex;h=1080]",
+  "div[slot=main.conversation;factory=;plugin=@deepseek-ai/dsh-client-ui-conversation;display=contents;h=0]",
+  "div[slot=main;factory=;plugin=@deepseek-ai/dsh-client-ui-conversation;display=contents;h=0]",
+  "div.PIRFFq_mainPanel[slot=;factory=;plugin=;display=flex;h=1080]",
+  "div.PIRFFq_centerCol[slot=;factory=;plugin=;display=flex;h=1080]",
+  "div.PIRFFq_frame[slot=;factory=;plugin=;display=grid;h=1080]",
+  "div[slot=root;factory=;plugin=@deepseek-ai/dsh-client-ui-layout;display=contents;h=0]",
+  "div#root[slot=;factory=;plugin=;display=block;h=1080]"
+ ],
+ "headerParentChildren": [
+  "header.kiGsTW_header[slot=;factory=;plugin=;display=grid;h=76]"
+ ],
+ "before": {
+  "display": "grid",
+  "h": 76,
+  "matches": 0
+ },
+ "after": {
+  "display": "grid",
+  "h": 76,
+  "matches": 0
+ }
+}

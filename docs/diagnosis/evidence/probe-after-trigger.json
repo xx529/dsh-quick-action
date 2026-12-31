@@ -1,0 +1,56 @@
+{
+ "ls": "1",
+ "htmlAttr": "",
+ "headerAttr": null,
+ "headerStyle": null,
+ "headerH": 76,
+ "headerDisplay": "grid",
+ "rects": {
+  "host": {
+   "x": 281,
+   "y": 0,
+   "w": 399,
+   "h": 44
+  },
+  "header": {
+   "x": 281,
+   "y": 44,
+   "w": 399,
+   "h": 76
+  },
+  "page": {
+   "x": 281,
+   "y": 0,
+   "w": 399,
+   "h": 1080
+  },
+  "chat": {
+   "x": 281,
+   "y": 120,
+   "w": 399,
+   "h": 960
+  }
+ },
+ "after": {
+  "content": "\"\"",
+  "top": "44px",
+  "height": "36px",
+  "zIndex": "3",
+  "bg": "linear-gradient(color(srgb 0.207059 0.230588 0.27749) 0px, color(srgb 0.207059 0.230588 0.27749) 1px, rgb(46, 52, 64) 1px, color(srgb 0.180392 0.203922 0.25098 "
+ },
+ "pageAttrs": {
+  "phase": "active",
+  "qaPage": true,
+  "hero": false
+ },
+ "sel": 0,
+ "snap": [
+  "enabled",
+  "ids",
+  "rows",
+  "active",
+  "draftId",
+  "notice",
+  "storage"
+ ]
+}
