@@ -161,7 +161,7 @@ header collapse slot-anchor tests: ok          # controller.test.mjs 新增第 4
 
 - commit：`69ffe08`（`fix: restore header collapse under DSH 0.3.0-rc.5 slot anchors (v0.7.2)`），tag：`v0.7.2`（同 commit）
 - 文档提交：`f3c37d3`（`docs: record header collapse diagnosis, v0.7.2 fix and install status`，README 安装状态 + docs/diagnosis 报告）。
-- 推送：tag 直推成功；`git push origin master` 两次因去代理直连 GitHub 超时/失败 → 改用 `gh api -X PATCH …/git/refs/heads/master -f sha=69ffe08… -F force=false` 快进成功；随后文档提交 `git push origin master` 成功（`69ffe08..f3c37d3`）。**远端 master 最终 = `f3c37d3`**。
+- 推送：tag 直推成功；`git push origin master` 两次因去代理直连 GitHub 超时/失败 → 改用 `gh api -X PATCH …/git/refs/heads/master -f sha=69ffe08… -F force=false` 快进成功；随后文档提交与报告补正均用 `git push origin master` 正常推送（`69ffe08 → f3c37d3 → d53ad82`）。
 - GitHub Release：`https://github.com/xx529/dsh-quick-action/releases/tag/v0.7.2`（非 draft / 非 prerelease）
   - 资产：`dsh-quick-action-0.7.2.tgz`（126449 bytes）、`dsh-quick-action-0.7.2.tgz.sha256`
   - 已用 `gh release download` 回下载校验：sha256 一致
